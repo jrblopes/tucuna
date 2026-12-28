@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tucuna: assistente de pesca de tucunaré</title>
+<meta name="claude:search" content="Protótipo de aplicativo de pesca de tucunaré no Rio Negro. A pessoa informa o nível do rio, o céu, a água e o que o peixe fez, e recebe onde arremessar, qual isca usar e como trabalhar. Tem também um diário de bordo com fotos, capturas e perdas por viagem, e um cartão de captura para compartilhar. Tela escura azul e verde-água, quatro abas com lista de conferência da mala, pensada para celular.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tucuna">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0C1B2E">
+<style>
+:root{--bg:#0C1B2E;--card:#11293A;--line:#1E4254;--ink:#F3F8FA;--mut:#9DB7C2;--ac:#4FE0D0;--warn:#FFC857;--bad:#FF7A7A}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding-bottom:84px}
+h1{font-size:20px;margin:0}h2{font-size:17px;margin:0 0 8px}
+p{margin:0 0 8px}small,.mut{color:var(--mut)}
+button,input,select,textarea{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{padding:16px 16px 8px;display:flex;justify-content:space-between;align-items:baseline}
+.tag{font-size:12px;color:var(--bg);background:var(--warn);border-radius:99px;padding:2px 8px;font-weight:600}
+main{padding:0 12px}
+section[hidden]{display:none}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:10px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.f{display:flex;flex-direction:column;gap:4px;flex:1;min-width:130px;margin-bottom:8px}
+.f label,.lbl{font-size:13px;color:var(--mut)}
+input,select,textarea{background:#0A1E2C;border:1px solid var(--line);border-radius:10px;padding:10px;width:100%}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 12px}
+.chips button{background:#0A1E2C;border:1px solid var(--line);border-radius:99px;padding:8px 12px;min-height:40px}
+.chips button[aria-pressed=true]{background:var(--ac);color:#06202A;border-color:var(--ac);font-weight:600}
+.btn{background:var(--ac);color:#06202A;border:0;border-radius:12px;padding:12px 16px;font-weight:700;width:100%;min-height:46px;display:inline-block;text-align:center;cursor:pointer}
+.btn.sec{background:transparent;color:var(--ac);border:1px solid var(--ac)}
+.btn.min{width:auto;min-height:34px;padding:5px 12px;margin:6px 6px 0 0;font-weight:600}
+.big{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums}
+.out h3{font-size:13px;color:var(--ac);margin:12px 0 2px;text-transform:uppercase;letter-spacing:.04em}
+.out p{margin:0}
+.forca{font-size:12px;color:var(--mut)}
+nav{position:fixed;left:0;right:0;bottom:0;background:#081422;border-top:1px solid var(--line);display:flex;padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px))}
+nav button{flex:1;background:none;border:0;padding:10px 2px;font-size:15px;border-radius:10px;color:var(--mut);min-height:48px}
+nav button[aria-current=page]{color:var(--ac);font-weight:700;background:#0F2A39}
+.dia{margin:14px 0 2px;font-size:13px;color:var(--ac);text-transform:uppercase;letter-spacing:.04em}
+.item{border-top:1px solid var(--line);padding:10px 0;display:flex;gap:10px}
+.fotos{display:flex;gap:6px;flex-wrap:wrap;width:72px;flex:none;align-content:flex-start}
+.fotos img{width:72px;height:72px;object-fit:cover;border-radius:8px;cursor:pointer}
+.fotos img.mini{width:33px;height:33px}
+.prev{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.prev span{position:relative}
+.prev img{width:64px;height:64px;object-fit:cover;border-radius:8px;display:block}
+.prev button{position:absolute;top:-6px;right:-6px;width:26px;height:26px;border-radius:99px;border:0;background:var(--bad);color:#200;font-weight:800}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.resumo{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.resumo div{flex:1;min-width:70px;background:#0A1E2C;border:1px solid var(--line);border-radius:12px;padding:8px;text-align:center}
+.resumo b{display:block;font-size:17px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.resumo span{font-size:12px;color:var(--mut)}
+.chk{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--line);cursor:pointer}
+.chk input{width:22px;height:22px;flex:none;margin:1px 0 0;accent-color:var(--ac)}
+.chk.feito span{color:var(--mut);text-decoration:line-through}
+.ok{color:var(--ac)}.bad{color:var(--bad)}
+#msg{position:fixed;left:12px;right:12px;bottom:92px;background:#06202A;border:1px solid var(--ac);border-radius:12px;padding:10px 12px;display:none;z-index:30}
+#ver{position:fixed;inset:0;background:rgba(4,12,20,.96);z-index:20;display:flex;flex-direction:column;padding:12px;gap:10px}
+#ver[hidden],#ficha[hidden]{display:none}
+#ficha{position:fixed;inset:0;background:rgba(4,12,20,.9);z-index:20;display:flex;flex-direction:column;justify-content:center;padding:12px}
+.out p+p{margin-top:6px}
+#ver img{flex:1;min-height:0;width:100%;object-fit:contain;border-radius:12px}
+</style>
+<header><h1>Tucuna</h1><span class="tag">protótipo v0.3</span></header>
+<main>
+
+<section id="tela-rio">
+  <div class="card">
+    <h2>Rio Negro em Barcelos</h2>
+    <p class="mut">Digite as cotas do widget ou da ANA (estação 14480002). A leitura automática entra na versão instalável.</p>
+    <div class="row">
+      <div class="f"><label for="cotaHoje">Cota de hoje (cm)</label><input id="cotaHoje" inputmode="numeric" placeholder="ex.: 686"></div>
+      <div class="f"><label for="cotaOntem">Cota de ontem (cm)</label><input id="cotaOntem" inputmode="numeric" placeholder="ex.: 694"></div>
+    </div>
+    <div class="f"><label for="modoManual">Modo do rio</label>
+      <select id="modoManual"><option value="auto">Calcular pelas cotas</option><option value="baixando">Baixando na caixa</option><option value="estavel">Estável</option><option value="repiquete">Repiquete</option><option value="cheia">Cheia, água no igapó</option><option value="seca">Seca extrema</option></select></div>
+  </div>
+  <div class="card out" id="rioOut"></div>
+  <div class="card out">
+    <h2>Pressão e vento</h2>
+    <div id="baroOut"></div>
+    <button class="btn sec" id="baroAtualizar" style="margin-top:10px">Baixar previsão de pressão e vento</button>
+  </div>
+</section>
+
+<section id="tela-assistente" hidden>
+  <div class="card">
+    <h2>O que você está vendo?</h2>
+    <div class="lbl">Céu</div><div class="chips" data-k="ceu"><button data-v="sol">Sol</button><button data-v="nublado">Nublado</button><button data-v="chuva">Chuva</button></div>
+    <div class="lbl">Choveu ontem?</div><div class="chips" data-k="chuvaOntem"><button data-v="nao">Não</button><button data-v="sim">Sim</button></div>
+    <div class="lbl">Vento</div><div class="chips" data-k="vento"><button data-v="calmo">Calmo</button><button data-v="brisa">Brisa</button><button data-v="forte">Forte, água encrespada</button></div>
+    <div class="lbl">Água</div><div class="chips" data-k="agua"><button data-v="escura">Escura e limpa</button><button data-v="turva">Turva</button><button data-v="clara">Clara</button></div>
+    <div class="lbl">Estrutura na frente do barco</div><div class="chips" data-k="estrutura"><button data-v="rebojo">Rebojo, peixe caçando</button><button data-v="praia">Ponta de praia, raseiro</button><button data-v="boca">Entrada de lago, boca de igarapé</button><button data-v="pedral">Pedral</button><button data-v="galhada">Galhada, tronco caído</button><button data-v="lago">Fundo de lago</button><button data-v="igapo">Mata alagada</button></div>
+    <div class="lbl">Profundidade</div><div class="chips" data-k="prof"><button data-v="raso">Raso, até 1 m</button><button data-v="medio">De 1 a 3 m</button><button data-v="fundo">Mais de 3 m</button></div>
+    <div class="lbl">O que o peixe fez</div><div class="chips" data-k="resp"><button data-v="nada">Ainda nada</button><button data-v="rebojou">Rebojou e errou</button><button data-v="bateu">Bateu e não ferrou</button><button data-v="seguiu">Seguiu e não pegou</button><button data-v="sumido">Uma hora sem ação</button><button data-v="embarcou">Embarcou</button></div>
+  </div>
+  <div class="card out" id="assOut"></div>
+  <button class="btn sec" id="levarDiario">Registrar este arremesso no diário</button>
+  <div class="card">
+    <h2>Como trabalhar cada isca</h2>
+    <p class="mut">Toque na isca para ver a ficha.</p>
+    <div class="chips" id="fichasTodas" style="margin-bottom:0"></div>
+  </div>
+</section>
+
+<section id="tela-diario" hidden>
+  <div class="card">
+    <h2>Novo registro</h2>
+    <div class="row">
+      <div class="f"><label for="viagem">Viagem</label><input id="viagem" placeholder="ex.: Barcelos jan/2027"></div>
+      <div class="f"><label for="dResultado">O que foi</label><select id="dResultado"><option value="embarcou">Embarcou</option><option value="bateu">Bateu e não ferrou</option><option value="perdeu">Ferrou e perdeu</option><option value="momento">Só foto do dia</option></select></div>
+    </div>
+    <div class="row">
+      <label class="btn sec" style="flex:1" for="dCam">Tirar foto</label><input class="vh" id="dCam" type="file" accept="image/*" capture="environment">
+      <label class="btn sec" style="flex:1" for="dFoto">Escolher da galeria</label><input class="vh" id="dFoto" type="file" accept="image/*" multiple>
+    </div>
+    <div class="prev" id="dPrev" style="margin-top:8px"></div>
+    <div class="f"><label for="dLugar">Rio ou lago</label><input id="dLugar" placeholder="ex.: Lago do Arirahá"></div>
+    <div id="soPeixe">
+    <div class="row">
+      <div class="f"><label for="dTam">Tamanho do peixe (cm)</label><input id="dTam" inputmode="numeric"></div>
+      <div class="f"><label for="dCausa">Causa da perda</label><select id="dCausa"><option value="">Não se aplica</option><option>Ferrada fraca</option><option>Folga na linha</option><option>Pauleira</option><option>Nó</option><option>Anzol abriu</option><option>Linha estourou</option><option>Não sei</option></select></div>
+    </div>
+    <div class="row">
+      <div class="f"><label for="dIsca">Isca</label><input id="dIsca" placeholder="ex.: hélice 14 cm"></div>
+      <div class="f"><label for="dCor">Cor da isca</label><input id="dCor" placeholder="ex.: osso, cabeça vermelha"></div>
+    </div>
+    <div class="row">
+      <div class="f"><label for="dTrab">Trabalho</label><select id="dTrab"><option>Rápido</option><option>Lento, provocante</option><option>Chamadinha</option><option>Pindoca no fundo</option><option>Outro</option></select></div>
+      <div class="f"><label for="dLiga">Ligação da isca</label><select id="dLiga"><option>Snap com líder</option><option>Snap direto na multifilamento</option><option>Argola</option><option>Nó Rapala</option></select></div>
+    </div>
+    <div class="row">
+      <div class="f"><label for="dTemp">Água (°C)</label><input id="dTemp" inputmode="decimal"></div>
+      <div class="f"><label for="dPressao">Ponto já pescado na semana?</label><select id="dPressao"><option>Não sei</option><option>Não</option><option>Sim</option></select></div>
+    </div>
+    <div class="row">
+      <div class="f"><label for="dBaro">Pressão atmosférica (hPa)</label><input id="dBaro" inputmode="decimal" placeholder="ex.: 1011"></div>
+      <div class="f"><label for="dBaroT">Pressão em 24 horas</label><select id="dBaroT"><option>Não sei</option><option>Caindo</option><option>Estável</option><option>Subindo</option></select></div>
+    </div>
+    </div>
+    <div class="f"><label for="dNota">Observação</label><textarea id="dNota" rows="2"></textarea></div>
+    <p class="mut" id="dContexto"></p>
+    <button class="btn" id="salvar">Salvar registro</button>
+  </div>
+  <div class="card">
+    <h2>Diário de bordo <span class="mut" id="conta"></span></h2>
+    <div class="f"><label for="fViagem">Mostrar</label><select id="fViagem"></select></div>
+    <div class="resumo" id="resumo"></div>
+    <div id="lista"></div>
+    <button class="btn sec" id="copiar" style="margin-top:10px">Copiar diário em CSV</button>
+    <p class="mut" style="margin-top:8px" id="notaGuarda"></p>
+  </div>
+</section>
+
+<section id="tela-mala" hidden>
+  <div class="card">
+    <h2>Mala da viagem <span class="mut" id="malaConta"></span></h2>
+    <p class="mut">Lista para tucunaré-açu. Marque o que já está separado. As quantidades são um ponto de partida; ajuste com o seu guia.</p>
+    <div id="malaLista"></div>
+    <button class="btn sec" id="malaLimpar" style="margin-top:10px">Desmarcar tudo</button>
+  </div>
+</section>
+</main>
+<div id="ver" hidden role="dialog" aria-label="Foto">
+  <img id="verImg" alt="">
+  <p class="mut" id="verDica" style="margin:0;text-align:center"></p>
+  <div class="row"><button class="btn" id="verEnviar" style="flex:1">Compartilhar</button><button class="btn sec" id="verFechar" style="flex:1">Fechar</button></div>
+</div>
+<div id="ficha" hidden role="dialog" aria-labelledby="fichaTit">
+  <div class="card out" style="margin:0;overflow:auto">
+    <h2 id="fichaTit"></h2>
+    <div id="fichaTxt"></div>
+    <button class="btn" id="fichaFechar" style="margin-top:14px">Fechar</button>
+  </div>
+</div>
+<div id="msg" role="status"></div>
+<nav aria-label="Telas">
+  <button data-tela="rio" aria-current="page">Rio</button>
+  <button data-tela="assistente">Assistente</button>
+  <button data-tela="diario">Diário</button>
+  <button data-tela="mala">Mala</button>
+</nav>
+
+<script>
+// ---------- Estado ----------
+const KEY = "tucuna.v1";
+const padrao = { tela: "rio", cotaHoje: "", cotaOntem: "", modoManual: "auto", viagem: "", fViagem: "",
+  a: { ceu: "sol", chuvaOntem: "nao", vento: "calmo", agua: "escura", estrutura: "boca", prof: "medio", resp: "nada" },
+  rasc: {}, diario: [], mala: {}, baro: null };
+let S = structuredClone(padrao);
+function carregar(extra) {
+  try { const g = JSON.parse(localStorage.getItem(KEY) || "null"); if (g) S = { ...padrao, ...g, a: { ...padrao.a, ...(g.a || {}) }, mala: g.mala || {} }; } catch (e) {}
+  if (extra && extra.a) S = { ...S, ...extra, diario: S.diario.length ? S.diario : (extra.diario || []) };
+}
+function guardar() { try { localStorage.setItem(KEY, JSON.stringify(S)); return true; } catch (e) { aviso("Sem espaço para salvar. Copie o CSV e apague registros com foto."); return false; } }
+const $ = id => document.getElementById(id);
+function aviso(t) { const m = $("msg"); m.textContent = t; m.style.display = "block"; clearTimeout(aviso.t); aviso.t = setTimeout(() => m.style.display = "none", 3500); }
+
+// ---------- Fotos grandes (banco do navegador) ----------
+let DB = null;
+function abrirDB() { return new Promise(res => { try { const r = indexedDB.open("tucuna", 1); r.onupgradeneeded = () => r.result.createObjectStore("fotos"); r.onsuccess = () => { DB = r.result; res(true); }; r.onerror = () => res(false); r.onblocked = () => res(false); } catch (e) { res(false); } }); }
+function dbOp(modo, fn) { return new Promise(res => { if (!DB) return res(null); try { const tx = DB.transaction("fotos", modo), rq = fn(tx.objectStore("fotos")); tx.oncomplete = () => res(rq.result === undefined ? true : rq.result); tx.onerror = tx.onabort = () => res(null); } catch (e) { res(null); } }); }
+const dbPut = (k, v) => dbOp("readwrite", s => s.put(v, k));
+const dbGet = k => dbOp("readonly", s => s.get(k));
+const dbDel = k => dbOp("readwrite", s => s.delete(k));
+function carregarImg(src) { return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; }); }
+function tela(img, max) { const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); return c; }
+function paraBlob(c, q) { return new Promise(res => { try { c.toBlob(b => res(b), "image/jpeg", q); } catch (e) { res(null); } }); }
+async function prepararFoto(arq) {
+  const url = URL.createObjectURL(arq);
+  try { const img = await carregarImg(url);
+    return { capa: tela(img, 480).toDataURL("image/jpeg", .6), mini: tela(img, 160).toDataURL("image/jpeg", .5), grande: await paraBlob(tela(img, 1600), .82) };
+  } finally { URL.revokeObjectURL(url); }
+}
+
+// ---------- Regras (versão 2) ----------
+const NOME_MODO = { baixando: "Baixando na caixa", estavel: "Estável", repiquete: "Repiquete", cheia: "Água alta, cheia", seca: "Seca extrema", indef: "Sem dados" };
+function rio() {
+  const h = parseFloat(S.cotaHoje), o = parseFloat(S.cotaOntem);
+  const tend = isFinite(h) && isFinite(o) ? h - o : null;
+  let modo = S.modoManual;
+  if (modo === "auto") {
+    if (!isFinite(h)) modo = "indef";
+    else if (tend != null && tend >= 10) modo = "repiquete";
+    else if (h < 450) modo = "seca";
+    else if (h > 800) modo = "cheia";
+    else if (tend != null && tend <= -1) modo = "baixando";
+    else modo = "estavel";
+  }
+  return { cota: isFinite(h) ? h : null, tend, modo };
+}
+const TXT_MODO = {
+  baixando: ["Melhor cenário. Superfície de manhã e à tarde, pontos clássicos: boca de lago, ponta de praia, pedral.", "forte"],
+  estavel: ["Rio parado. Pescaria normal; comece pela superfície e desça na coluna d'água se não houver resposta.", "média"],
+  repiquete: ["O peixe para de comer por 1 a 2 semanas. Leve dois conjuntos armados: um com isca barulhenta de superfície para chamar e outro com isca de fundo ou meia-água para pegar. Insista: reveze iscas, hélice de 10 a 20 vezes no mesmo ponto, shad lento no raso, desça o rio e pergunte ao guia por lago central. Afluente reage antes do rio principal.", "forte"],
+  cheia: ["Peixe dentro do igapó. Arremesse fundo na vegetação alagada, cor forte, não acelere depois da batida. Lago central costuma salvar.", "média"],
+  seca: ["Água baixa e quente, o peixe some do rio. Lago central, e no raso só isca silenciosa: shad com spinner, stick sem rattlin, jig.", "média"],
+  indef: ["Digite a cota de hoje para o app calcular o modo do rio.", ""]
+};
+const ONDE = {
+  rebojo: "Arremesse além do rebojo e traga a isca por cima dele.",
+  praia: "Bata a ponta da praia e a borda do raseiro, onde o raso encontra a água mais funda.",
+  boca: "Trabalhe a boca e as duas margens da entrada antes de avançar.",
+  pedral: "Passe a isca ao lado da pedra, pelo caminho que uma presa faria. Em água corrente, posicione o barco para ter domínio da isca.",
+  galhada: "O peixe fica na sombra embaixo do tronco. Passe por cima e deixe a isca cair do outro lado.",
+  lago: "Arremessos longos. Peixe grande costuma estar perto de 1,5 m de profundidade.",
+  igapo: "Arremesse fundo dentro da vegetação alagada."
+};
+function recomendar() {
+  const a = S.a, r = rio(), hora = new Date().getHours();
+  const poucaLuz = hora < 7 || hora >= 17;
+  let humor, isca, trab, forca;
+  if (a.resp === "rebojou" && (r.modo === "repiquete" || r.modo === "cheia")) { humor = "Chamado pela superfície, não pegou"; isca = "Troque na hora para o segundo conjunto: spinner bait, jig de pelo ou shad de 12 a 15 cm."; trab = "Arremesse no mesmo lugar e trabalhe lento, com toques de ponta de vara. A isca barulhenta chama o peixe de dentro da mata; a de fundo ou meia-água é a que ele pega."; forca = "média"; }
+  else if (a.resp === "rebojou") { humor = "Defesa de território"; isca = "A mesma isca."; trab = "Pare e provoque no lugar, com mais toques e menos deslocamento. Não acelere. Se recusar duas vezes, mude a trajetória."; forca = "média"; }
+  else if (a.resp === "bateu") { humor = "Bate e não ferra"; isca = "Spinner com anzol auxiliar, ou meia-água no mesmo ponto."; trab = "Mesmo ritmo. Se levantou na hélice, passe um shad no mesmo lugar."; forca = "média"; }
+  else if (a.resp === "sumido") { humor = "Sumido"; isca = "Jig de 12 a 18 g, ou shad com anzol offset lastreado 7/0."; trab = "Pindoca: deixe tocar o fundo, dois ou três toques, deixe descer. Em tronco, passe o jig por cima e deixe cair atrás."; forca = "média"; }
+  else if (a.resp === "seguiu" || r.modo === "repiquete" || a.ceu !== "sol" || a.chuvaOntem === "sim" || a.agua === "turva") {
+    humor = "Manhoso"; isca = "Meia-água menor (9 a 10 cm), stick menor ou shad lento."; trab = "Lento e provocante. Stick na chamadinha: um toque, espere a isca subir."; forca = "forte";
+  } else if (a.resp === "embarcou") { humor = "Ativo"; isca = "A mesma isca que pegou."; trab = "Ancore e repita no mesmo ponto. Se foi peixe pequeno na hélice, repita o arremesso: costuma haver par."; forca = "média"; }
+  else {
+    humor = "Ativo";
+    if (a.prof === "raso" && (r.modo === "seca" || r.modo === "baixando")) { isca = "Isca silenciosa: stick sem rattlin ou shad com spinner."; trab = "Contínuo, sem barulho. Raso em água baixa espanta com isca ruidosa."; forca = "média"; }
+    else if (a.prof === "fundo") { isca = "Meia-água de barbela longa (1,5 a 3 m) ou jig."; trab = "Rápido na meia-água; jig com toques na meia-água."; forca = "fraca"; }
+    else { isca = "Hélice de 14 cm, zara (T20) ou stick."; trab = "Rápido e contínuo. Stick na esticada."; forca = "forte"; }
+  }
+  if (a.estrutura === "galhada" && /Jig/.test(isca)) trab += " Jig de pelo com anzol exposto só na borda da galhada; dentro dela, shad com offset.";
+  let cor;
+  if (a.agua === "turva" || a.ceu !== "sol" || poucaLuz) cor = "Cor forte, escura ou cítrica" + (poucaLuz ? "; rosa funciona no amanhecer e no fim de tarde." : ".");
+  else cor = "Osso, pérola, cromada ou holográfica. T20 em osso com cabeça vermelha na superfície.";
+  let onde = ONDE[a.estrutura] || "", ventoTxt = "";
+  if (a.vento === "forte") {
+    if (["lago", "praia", "boca", "pedral"].includes(a.estrutura)) onde += " Com vento forte em lago ou rio largo, comece pela margem onde o vento bate: ele empurra comida e peixe miúdo para lá, e o tucunaré vai atrás.";
+    if (a.agua === "turva") ventoTxt = "Vento forte com água turva: o peixe caça mais pelo som. Dê preferência a isca de vibração e barulho, como spinner bait ou meia-água com rattlin.";
+  }
+  const janela = hora < 9 ? "Janela da manhã: pouca luz e peixe miúdo ativo. É a melhor hora para isca de superfície."
+    : hora >= 16 ? "Janela da tarde: o peixe miúdo encosta no raso e o tucunaré vai atrás. Superfície e raseiro."
+    : a.ceu === "sol" ? "Sol alto: o peixe procura sombra e água um pouco mais funda. Galhada e tronco, com shad ou jig."
+    : "Meio do dia com céu fechado: pode render como a manhã, não precisa parar para o almoço.";
+  const aguaTrab = a.agua === "turva" ? "Água turva: o peixe demora a achar a isca. Vá mais devagar." : a.agua === "clara" ? "Água clara: arremesso mais longo, o peixe vê o barco." : "";
+  return { humor, isca, trab, cor, forca, onde, ventoTxt, janela, aguaTrab, modo: r.modo,
+    troca: "Sem resposta em 15 arremessos: superfície → meia-água do mesmo tamanho → meia-água menor → shad ou jig no fundo → mudar de ponto.",
+    lembrete: "Freio perto do limite e ferrada forte. Nunca dê folga na linha e nunca ponha o dedo no carretel." };
+}
+
+// ---------- Fichas de trabalho das iscas ----------
+const FICHAS = {
+  helice: ["Hélice", /h[ée]lice/i, "Um peixe fugindo pela superfície, espirrando água.",
+    ["Ponta da vara para baixo. Puxão curto e firme, recolha a folga, outro puxão. A isca tem de jogar água a cada puxão.", "Variação: dois ou três puxões seguidos e uma parada curta.", "Também aceita recolhimento contínuo, mas rende menos."],
+    "Peixe ativo, de manhã e no fim da tarde. Com água alta ou repiquete, o barulho chama o peixe de dentro da mata: repita de 10 a 20 vezes no mesmo ponto.",
+    "Usar em raso com água baixa, onde o barulho espanta. E mudar o ritmo depois da batida: continue igual até sentir o peso do peixe."],
+  zara: ["Zara", /zara|t20/i, "Devagar, um peixe ferido. Rápido, um peixe em fuga.",
+    ["Toques curtos e ritmados de ponta de vara, com uma folga pequena na linha entre um toque e outro. É a folga que faz a isca virar de lado e andar em zigue-zague.", "Chamadinha: dois ou três toques seguidos e uma parada."],
+    "Superfície com peixe ativo, no ritmo rápido. No ritmo lento serve para peixe manhoso.",
+    "Trabalhar com a linha sempre esticada, porque a isca vem reta e não zara. E ferrar no susto, só de ver a explosão: espere sentir o peso."],
+  stick: ["Stick", /stick/i, "Um peixe agonizando, que tenta nadar e para. Parado, ele fica de pé na água.",
+    ["Esticada: toques contínuos de ponta de vara, parecido com a zara, um pouco mais lento.", "Chamadinha: um toque forte faz a isca mergulhar. Pare e espere ela subir sozinha. Repita."],
+    "Peixe manhoso, que seguiu e não pegou. Em raso com água baixa, prefira o modelo sem rattlin.",
+    "Não esperar a isca subir na chamadinha. O ataque costuma vir na subida ou com ela parada."],
+  sub: ["Subsuperfície", /subsuperf/i, "Um peixe em fuga logo abaixo da superfície, com nado errático. Não tem barbela.",
+    ["Recolha com toques de ponta de vara para a isca correr de um lado para o outro.", "Intercale paradas e dois ou três toques. Pode ser rápido ou devagar."],
+    "Peixe manhoso, e quando ele rebojou na superfície e não pegou.",
+    "Trabalhar sempre no mesmo ritmo. Esta isca rende quando muda de velocidade."],
+  meia: ["Meia-água e barbela longa", /meia-[áa]gua|barbela/i, "Um peixe nadando abaixo da superfície. O tamanho da barbela define a profundidade: barbela maior desce mais.",
+    ["Recolhimento contínuo, com a ponta da vara para baixo para descer mais.", "Toques fortes de ponta de vara fazem o rattlin soar.", "Chamadinha: recolhe, dois ou três toques, parada."],
+    "Quando a superfície não responde. Para peixe manhoso, modelo menor (9 a 10 cm) e trabalho lento. Barbela longa para buscar de 1,5 a 3 m.",
+    "Em pedral, usar isca de barbela colada, que quebra na pedra. Prefira barbela moldada no corpo."],
+  popper: ["Popper", /popper/i, "Um peixe se alimentando na superfície. Provoca o lado territorial do tucunaré.",
+    ["Toques leves de ponta de vara: a boca côncava joga água para a frente e solta bolhas.", "Toque longo anda mais e faz mais bolha; toques curtos e frequentes trabalham quase no lugar."],
+    "Peixe defendendo território, perto de estrutura, quando você quer manter a isca no ponto.",
+    "Tirar a isca do ponto depressa. O popper rende provocando no lugar."],
+  jig: ["Jig de pelo", /jig(?! head)/i, "Um peixinho perto do fundo ou na meia-água.",
+    ["Pindoca: deixe tocar o fundo, dê dois ou três toques de vara para cima e deixe descer de novo, com a linha sob controle.", "Meia-água: recolha com toques, com a ponta da vara para baixo.", "Em tronco caído: passe por cima e deixe cair do outro lado.", "Se morder na descida, não ferre no susto: espere a linha firmar e sentir o peso, e só então ferre forte."],
+    "Peixe sumido, uma hora sem ação, fundo de lago. De 12 a 18 g; em raso, mais leve, para descer devagar.",
+    "Dar folga na descida: é na queda que o peixe pega, e com folga você não sente. E entrar com anzol exposto no meio da galhada."],
+  shad: ["Shad e outras soft", /shad/i, "Um peixe ferido nadando devagar. Rabo paddle desce lento; rabo em V nada mais rápido.",
+    ["Offset lastreado 7/0: recolhimento lento perto do fundo, com toques erráticos de ponta de vara.", "Jig head de 13 a 17 g: pindoca, toca o fundo, toques para cima, desce.", "Sem peso: na superfície, para peixe ativo."],
+    "Peixe manhoso, repiquete, raso em água baixa. É a isca do segundo conjunto, para jogar quando o peixe rebojou na superfície e não pegou.",
+    "Ferrada fraca. Com anzol offset a ponta fica escondida na isca e só crava com ferrada forte."],
+  spinner: ["Spinner bait", /spinner/i, "Um pequeno cardume, com brilho e vibração das colheres.",
+    ["Recolhimento contínuo. Devagar ele trabalha fundo; depressa ele sobe.", "Pindoca: deixa descer, dois toques para cima, desce de novo."],
+    "Quando o peixe bate e não ferra (com anzol auxiliar), no repiquete e em água turva.",
+    "Recolher depressa querendo pescar fundo. Para descer, é devagar."]
+};
+function abrirFicha(k) {
+  const f = FICHAS[k]; if (!f) return;
+  $("fichaTit").textContent = f[0];
+  $("fichaTxt").innerHTML = `<h3>O que imita</h3><p>${f[2]}</p><h3>Movimento</h3>${f[3].map(t => `<p>${t}</p>`).join("")}<h3>Quando usar</h3><p>${f[4]}</p><h3>Erro mais comum</h3><p>${f[5]}</p><p class="forca">Animação do movimento: prevista para a fase 2.</p>`;
+  $("ficha").hidden = false; $("fichaFechar").focus();
+}
+function fichasDe(txt) { return Object.keys(FICHAS).filter(k => FICHAS[k][1].test(txt)); }
+const botFicha = k => `<button data-ficha="${k}">${FICHAS[k][0]}</button>`;
+
+// ---------- Mala ----------
+const MALA = [
+  ["Conjuntos", [
+    ["varas", "3 varas de 20 a 25 lb, de 5'8\" a 6'3\" (uma fica de reserva)"],
+    ["carret", "2 carretilhas e 1 de reserva"],
+    ["multi", "Multifilamento de 50 lb ou mais em todas"],
+    ["lider", "Fluorcarbono de 50 a 60 lb para líder, cerca de 1,2 m por montagem, e carretel reserva"],
+    ["dedo", "Dedo guia para o nó de emenda"]]],
+  ["Iscas: 3 ou 4 de cada tipo de nado", [
+    ["helice", "Hélice de 14 cm"],
+    ["zara", "Zara (T20)"],
+    ["stick", "Stick (Magic Stick)"],
+    ["sub", "Subsuperfície (Curisco)"],
+    ["meia", "Meia-água (Destroyer, Borá)"],
+    ["popper", "Popper"],
+    ["jig", "Jig de pelo de 12 a 20 g"],
+    ["spinner", "Spinner bait"],
+    ["shad", "Shad de 12 e de 15 cm"]]],
+  ["Montagem", [
+    ["jighead", "Jig head de 13 a 17 g, anzol 5/0 a 7/0"],
+    ["offset", "Anzol offset 7/0, com lastro e sem lastro"],
+    ["snap", "Snaps de 80 a 120 lb"],
+    ["girador", "Giradores com rolamento para isca de hélice"],
+    ["garateia", "Garateias e argolas reforçadas; trocar as das iscas importadas e testar a flutuação"],
+    ["alicate", "Alicate de bico e alicate de contenção"],
+    ["estojo", "Estojos para as iscas, nada solto na mala"]]],
+  ["Pessoal", [
+    ["oculos", "Óculos polarizados e cordão salva-óculos"],
+    ["roupa", "Camisas com proteção solar, buff, luvas e boné"],
+    ["sol", "Protetor solar FPS 60 ou mais"],
+    ["repel", "Repelente com icaridina"],
+    ["chuva", "Capa de chuva e saco estanque"],
+    ["docs", "Documentos e licença de pesca"],
+    ["bateria", "Carregador e bateria externa"]]],
+  ["Antes de sair de Barcelos", [
+    ["aviao", "Abrir este app e testar em modo avião"],
+    ["cota", "Anotar a cota do rio de hoje e de ontem"],
+    ["operador", "Perguntar ao operador a situação real do rio e se há lago central"]]]
+];
+function desenharMala() {
+  let tot = 0, ok = 0;
+  $("malaLista").innerHTML = MALA.map(([g, itens]) => `<div class="dia">${g}</div>` + itens.map(([id, t]) => { tot++; const f = !!S.mala[id]; if (f) ok++;
+    return `<label class="chk${f ? " feito" : ""}"><input type="checkbox" data-mala="${id}"${f ? " checked" : ""}><span>${esc(t)}</span></label>`; }).join("")).join("");
+  $("malaConta").textContent = `(${ok} de ${tot})`;
+}
+
+// ---------- Telas ----------
+function esc(s) { return String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+function desenharRio() {
+  const r = rio(), [txt, forca] = TXT_MODO[r.modo];
+  const t = r.tend == null ? "–" : Math.abs(r.tend) < 1 ? "Estável" : (r.tend < 0 ? "Descendo " : "Subindo ") + Math.abs(Math.round(r.tend)) + " cm/dia";
+  $("rioOut").innerHTML = `<div class="big">${r.cota == null ? "–" : (r.cota / 100).toFixed(2).replace(".", ",") + " m"}</div><p class="mut">${t}</p>
+    <h3>Modo do rio</h3><p><b>${NOME_MODO[r.modo]}</b></p><p>${txt}</p>${forca ? `<p class="forca">Evidência: ${forca}</p>` : ""}
+    <h3>Sempre</h3><p>Pergunte ao guia por lago central apartado do rio. Três fontes em três rios apontam o lago central para peixe acima de 75 cm.</p>
+    <p class="forca">As faixas de cota (450 e 800 cm) são provisórias.</p>`;
+}
+function desenharAss() {
+  document.querySelectorAll(".chips[data-k]").forEach(g => g.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(S.a[g.dataset.k] === b.dataset.v))));
+  const x = recomendar();
+  $("assOut").innerHTML = `<p class="mut">Rio: ${NOME_MODO[x.modo]} · Peixe: <b>${x.humor}</b></p>
+    <h3>Hora do dia</h3><p>${x.janela}</p>
+    <h3>Onde arremessar</h3><p>${x.onde}</p>
+    <h3>Isca</h3><p>${x.isca}</p>
+    <h3>Trabalho</h3><p>${x.trab} ${x.aguaTrab}</p>${x.ventoTxt ? `<p>${x.ventoTxt}</p><p class="forca">Regra de vento: uma fonte só, de represa. Evidência fraca.</p>` : ""}${fichasDe(x.isca + " " + x.trab).length ? `<div class="chips" style="margin:8px 0 0">${fichasDe(x.isca + " " + x.trab).map(botFicha).join("")}</div>` : ""}
+    <h3>Cor</h3><p>${x.cor}</p>
+    <h3>Se não der</h3><p>${x.troca}</p>
+    <h3>Na batida</h3><p>${x.lembrete}</p>
+    <p class="forca">Evidência da recomendação de isca: ${x.forca}. O app sugere; quem decide é você com o guia.</p>`;
+}
+function lua(d) { const dias = (d - Date.UTC(2000, 0, 6, 18, 14)) / 864e5, f = ((dias % 29.53059) + 29.53059) % 29.53059; return f < 1.85 ? "Nova" : f < 5.5 ? "Crescente inicial" : f < 9.2 ? "Quarto crescente" : f < 12.9 ? "Crescente gibosa" : f < 16.6 ? "Cheia" : f < 20.3 ? "Minguante gibosa" : f < 24 ? "Quarto minguante" : f < 27.7 ? "Minguante final" : "Nova"; }
+function titulo(e) {
+  if (e.resultado === "momento") return "Foto do dia";
+  if (e.resultado === "embarcou") return "Embarcou" + (e.tam ? " · " + e.tam + " cm" : "");
+  if (e.resultado === "bateu") return "Bateu e não ferrou";
+  return "Perdeu" + (e.causa ? " · " + e.causa : "");
+}
+function nFotos(e) { return (e.foto ? 1 : 0) + (e.minis ? e.minis.length : 0); }
+function desenharDiario() {
+  const r = rio(), a = S.a, momento = $("dResultado").value === "momento";
+  $("soPeixe").hidden = momento;
+  $("dContexto").textContent = momento ? "Entra junto: hora, viagem, nível do rio e GPS se o aparelho permitir." :
+    `Entra junto: céu ${a.ceu}, vento ${a.vento}, ${a.chuvaOntem === "sim" ? "choveu ontem" : "sem chuva ontem"}, água ${a.agua}, estrutura ${a.estrutura}, profundidade ${a.prof}, rio ${NOME_MODO[r.modo].toLowerCase()}${r.cota != null ? " (" + r.cota + " cm)" : ""}, hora, lua e GPS se o aparelho permitir.`;
+  const viagens = [...new Set(S.diario.map(e => e.viagem || ""))].filter(Boolean);
+  if (S.fViagem && !viagens.includes(S.fViagem)) S.fViagem = "";
+  $("fViagem").innerHTML = `<option value="">Tudo</option>` + viagens.map(v => `<option${v === S.fViagem ? " selected" : ""}>${esc(v)}</option>`).join("");
+  const L = S.diario.filter(e => !S.fViagem || e.viagem === S.fViagem);
+  $("conta").textContent = L.length ? "(" + L.length + ")" : "";
+  const emb = L.filter(e => e.resultado === "embarcou"), maior = Math.max(0, ...emb.map(e => parseFloat(e.tam) || 0));
+  const perd = L.filter(e => e.resultado === "perdeu" || e.resultado === "bateu").length, fotos = L.reduce((n, e) => n + nFotos(e), 0);
+  $("resumo").innerHTML = L.length ? `<div><b>${emb.length}</b><span>embarcados</span></div><div><b>${maior ? maior + " cm" : "–"}</b><span>maior</span></div><div><b>${perd}</b><span>perdidos</span></div><div><b>${fotos}</b><span>fotos</span></div>` : "";
+  let html = "", diaAtual = "";
+  for (const e of L.slice().sort((x, y) => y.t - x.t)) {
+    const d = new Date(e.t), dia = d.toLocaleDateString("pt-BR", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+    if (dia !== diaAtual) { diaAtual = dia; const c = L.find(x => new Date(x.t).toDateString() === d.toDateString() && x.cota != null);
+      html += `<div class="dia">${esc(dia)}${c ? " · rio " + c.cota + " cm, " + NOME_MODO[c.modo].toLowerCase() : ""}</div>`; }
+    const cls = e.resultado === "embarcou" ? "ok" : e.resultado === "momento" ? "" : "bad";
+    html += `<div class="item">${e.foto ? `<div class="fotos"><img src="${e.foto}" alt="Foto do registro" data-ver="${e.id}" data-i="0">${(e.minis || []).map((m, i) => `<img class="mini" src="${m}" alt="Foto ${i + 2}" data-ver="${e.id}" data-i="${i + 1}">`).join("")}</div>` : ""}<div style="flex:1;min-width:0">
+      <b class="${cls}">${esc(titulo(e))}</b><br>
+      ${e.resultado === "momento" ? "" : `<span>${esc(e.isca || "isca não informada")}${e.cor ? ", " + esc(e.cor) : ""} · ${esc(e.trab)}</span><br>`}
+      ${e.nota ? `<span>${esc(e.nota)}</span><br>` : ""}
+      <small>${d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })} · ${esc(e.lugar || "sem lugar")}${e.resultado === "momento" ? "" : " · " + esc(e.estrutura) + " · lua " + esc(e.lua)}${e.baro ? " · " + esc(e.baro) + " hPa" : ""}</small>
+      <div>${e.resultado === "embarcou" || e.foto ? `<button class="btn sec min" data-cartao="${e.id}">Cartão</button>` : ""}<button class="btn sec min" data-apagar="${e.id}">Apagar</button></div></div></div>`;
+  }
+  $("lista").innerHTML = html || `<p class="mut">Nenhum registro ainda. O diário é o que vai confirmar ou derrubar as regras.</p>`;
+  $("notaGuarda").textContent = window.claude ? "Neste protótipo os registros ficam só neste navegador e podem se perder. Copie o CSV para guardar." : "Os registros e as fotos ficam neste aparelho. Copie o CSV de vez em quando para ter uma cópia.";
+}
+function mostrar(tela) {
+  S.tela = tela;
+  for (const t of ["rio", "assistente", "diario", "mala"]) $("tela-" + t).hidden = t !== tela;
+  document.querySelectorAll("nav button").forEach(b => b.dataset.tela === tela ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
+  desenharRio(); desenharBaro(); desenharAss(); desenharDiario(); desenharMala(); guardar();
+  if (tela === "rio" && (!S.baro || Date.now() - S.baro.t > 6 * 36e5)) baixarBaro(false);
+  if (tela === "diario") buscarPressao();
+}
+
+// ---------- Barômetro: previsão horária guardada no aparelho, para valer também sem sinal ----------
+function baroAgora(quando) {
+  const B = S.baro; if (!B || !B.h || !B.p) return null;
+  const agora = quando || Date.now(); let i = -1;
+  for (let k = 0; k < B.h.length; k++) { if (B.h[k] <= agora) i = k; else break; }
+  if (i < 0 || B.p[i] == null || agora - B.h[i] > 2 * 36e5) return null;
+  const dif = n => (i - n >= 0 && B.p[i - n] != null) ? B.p[i] - B.p[i - n] : null;
+  const prox = (i + 24 < B.p.length && B.p[i + 24] != null) ? B.p[i + 24] - B.p[i] : null;
+  const d24 = dif(24), tend = d24 == null ? "Não sei" : d24 >= 2 ? "Subindo" : d24 <= -2 ? "Caindo" : "Estável";
+  return { p: B.p[i], d3: dif(3), d24, prox, tend, i, idadeH: (agora - B.t) / 36e5, v: B.v ? B.v[i] : null, dir: B.dir ? B.dir[i] : null, g: B.g ? B.g[i] : null };
+}
+const RUMOS = ["norte", "nordeste", "leste", "sudeste", "sul", "sudoeste", "oeste", "noroeste"];
+const rumo = g => RUMOS[Math.round(((g % 360) + 360) % 360 / 45) % 8];
+const forcaVento = v => v == null ? "" : v < 8 ? "calmo" : v <= 20 ? "brisa" : "forte";
+function txtVento(b) {
+  if (!b || b.v == null) return "";
+  const de = b.dir == null ? "" : " vindo de " + rumo(b.dir), para = b.dir == null ? "" : rumo(b.dir + 180);
+  return `<h3>Vento</h3><p><b>${Math.round(b.v)} km/h</b>${de}${b.g != null ? ", rajadas de " + Math.round(b.g) + " km/h" : ""} (${forcaVento(b.v)})</p>` +
+    (para && b.v >= 8 ? `<p>Ele sopra para ${para}: em lago ou rio largo, a margem do lado ${para} é a que recebe o vento.</p>` : "") +
+    `<p class="forca">Previsão para a região, a 10 m de altura. Na beira da mata o vento real costuma ser menor; confie no que você vê na água.</p>`;
+}
+function desenharBaro() {
+  const b = baroAgora(), sinal = v => (v > 0 ? "+" : "") + v.toFixed(1).replace(".", ",") + " hPa";
+  if (!b) { $("baroOut").innerHTML = `<p class="mut">${S.baro ? "A previsão guardada já venceu. Baixe de novo quando tiver sinal." : "Sem previsão guardada."} ${window.claude ? "Dentro do Claude o app não consegue buscar a pressão; isto funciona na versão instalável. No diário você pode digitar o valor." : "Baixe com internet antes de sair: ficam guardados 7 dias de previsão de pressão e vento, hora a hora, para Barcelos."}</p>`; return; }
+  const B = S.baro, a = Math.max(0, b.i - 48), z = Math.min(B.p.length - 1, b.i + 24), ps = B.p.slice(a, z + 1).filter(v => v != null), mn = Math.min(...ps), mx = Math.max(...ps), W = 300, H = 60;
+  const X = k => (k - a) / (z - a) * W, Y = v => H - 4 - (v - mn) / Math.max(1, mx - mn) * (H - 8);
+  const pts = []; for (let k = a; k <= z; k++) if (B.p[k] != null) pts.push(X(k).toFixed(1) + "," + Y(B.p[k]).toFixed(1));
+  const dica = b.tend === "Caindo" ? "Pressão caindo há um dia. Hipótese a testar: peixe mais fundo e apático, comece lento e no fundo."
+    : b.tend === "Subindo" ? "Pressão subindo há um dia. Hipótese a testar: depois que estabilizar, o peixe volta a subir na coluna d'água."
+    : b.tend === "Estável" ? "Pressão estável de um dia para o outro. Hipótese a testar: peixe ativo, superfície e meia-água primeiro." : "";
+  $("baroOut").innerHTML = `<div class="big">${Math.round(b.p)} hPa</div>
+    <p class="mut">Em 24 horas: ${b.d24 == null ? "–" : sinal(b.d24)} (${b.tend.toLowerCase()})${b.prox == null ? "" : " · próximas 24 horas: " + sinal(b.prox)}</p>
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Pressão das últimas 48 horas e das próximas 24" style="width:100%;height:60px;display:block"><polyline points="${pts.join(" ")}" fill="none" stroke="#4FE0D0" stroke-width="2"/><line x1="${X(b.i)}" x2="${X(b.i)}" y1="0" y2="${H}" stroke="#FFC857" stroke-dasharray="3 3"/></svg>
+    <p class="forca">Linha: 48 horas atrás até 24 horas à frente; o tracejado é agora. ${b.d3 == null ? "" : "Em 3 horas: " + sinal(b.d3) + ". "}A pressão sobe e desce uns 3 hPa duas vezes por dia, todo dia; por isso o que conta é a comparação com a mesma hora de ontem.</p>
+    ${txtVento(b)}
+    ${dica ? `<h3>Leitura da pressão</h3><p>${dica}</p><p class="forca">Evidência: fraca. O app não muda a recomendação de isca pela pressão; ele grava a pressão em cada registro para você conferir depois.</p>` : ""}
+    <p class="forca">Previsão do Open-Meteo para Barcelos, baixada há ${b.idadeH < 1 ? "menos de 1 hora" : Math.round(b.idadeH) + " h"}. Não é leitura do sensor do celular.</p>`;
+}
+async function baixarBaro(manual) {
+  if (window.claude) { if (manual) aviso("Dentro do Claude não dá para buscar. Funciona na versão instalável."); return false; }
+  try {
+    const r = await fetch("https://api.open-meteo.com/v1/forecast?latitude=-0.974&longitude=-62.927&hourly=pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=kmh&past_days=2&forecast_days=7&timezone=GMT");
+    const j = await r.json();
+    S.baro = { t: Date.now(), h: j.hourly.time.map(t => Date.parse(t + ":00Z")), p: j.hourly.pressure_msl, v: j.hourly.wind_speed_10m || null, dir: j.hourly.wind_direction_10m || null, g: j.hourly.wind_gusts_10m || null };
+    guardar(); desenharBaro(); if (manual) aviso("Previsão de pressão e vento guardada para 7 dias."); return true;
+  } catch (e) { if (manual) aviso("Sem sinal. Fica valendo a última previsão guardada."); return false; }
+}
+
+// ---------- Pressão no diário ----------
+async function buscarPressao() {
+  if (!S.baro || Date.now() - S.baro.t > 6 * 36e5) await baixarBaro(false);
+  const b = baroAgora(); if (!b) return;
+  if (!$("dBaro").value) $("dBaro").value = S.rasc.dBaro = String(Math.round(b.p));
+  if (b.tend !== "Não sei") $("dBaroT").value = S.rasc.dBaroT = b.tend;
+  guardar();
+}
+
+// ---------- Visor de foto e cartão de captura ----------
+let verBlob = null, verUrl = null;
+function abrirVisor(src, blob, dica) {
+  if (verUrl) URL.revokeObjectURL(verUrl);
+  verBlob = blob || null; verUrl = blob ? URL.createObjectURL(blob) : null;
+  $("verImg").src = verUrl || src; $("verDica").textContent = dica || "";
+  let pode = false; try { pode = !!blob && !!navigator.canShare && navigator.canShare({ files: [new File([blob], "tucuna.jpg", { type: "image/jpeg" })] }); } catch (e) {}
+  $("verEnviar").hidden = !pode; $("ver").hidden = false;
+}
+async function verFoto(e, i) {
+  const k = (e.fotoIds || [])[i], g = k ? await dbGet(k) : null, grande = g instanceof Blob ? g : null;
+  abrirVisor(i === 0 ? e.foto : e.minis[i - 1], grande, grande ? "" : "Só a miniatura foi guardada neste aparelho.");
+}
+function caber(ctx, txt, larg, tam, peso) { do { ctx.font = `${peso} ${tam}px system-ui,-apple-system,Segoe UI,Roboto,sans-serif`; tam -= 2; } while (ctx.measureText(txt).width > larg && tam > 22); }
+async function cartao(e) {
+  const W = 1080, H = 1350, c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d");
+  let img = null;
+  try { const k = (e.fotoIds || [])[0], g = k ? await dbGet(k) : null;
+    if (g instanceof Blob) { const u = URL.createObjectURL(g); try { img = await carregarImg(u); } finally { URL.revokeObjectURL(u); } }
+    else if (e.foto) img = await carregarImg(e.foto); } catch (err) {}
+  x.fillStyle = "#0C1B2E"; x.fillRect(0, 0, W, H);
+  if (img) { const k = Math.max(W / img.width, H / img.height), w = img.width * k, h = img.height * k; x.drawImage(img, (W - w) / 2, (H - h) / 2, w, h); }
+  else { const g0 = x.createLinearGradient(0, 0, W, H); g0.addColorStop(0, "#11293A"); g0.addColorStop(1, "#0F4A52"); x.fillStyle = g0; x.fillRect(0, 0, W, H); }
+  const g = x.createLinearGradient(0, H * .45, 0, H); g.addColorStop(0, "rgba(6,20,32,0)"); g.addColorStop(.55, "rgba(6,20,32,.82)"); g.addColorStop(1, "rgba(6,20,32,.96)");
+  x.fillStyle = g; x.fillRect(0, H * .45, W, H * .55);
+  const gt = x.createLinearGradient(0, 0, 0, 200); gt.addColorStop(0, "rgba(6,20,32,.7)"); gt.addColorStop(1, "rgba(6,20,32,0)"); x.fillStyle = gt; x.fillRect(0, 0, W, 200);
+  x.textBaseline = "alphabetic"; x.fillStyle = "#4FE0D0"; x.font = "800 44px system-ui,-apple-system,Segoe UI,Roboto,sans-serif"; x.fillText("TUCUNA", 64, 96);
+  const M = 64, L = W - 2 * M; let y = H - 300;
+  const principal = e.resultado === "embarcou" ? (e.tam ? e.tam + " cm" : "Tucunaré") : (e.lugar || "Dia de pesca");
+  x.fillStyle = "#F3F8FA"; caber(x, principal, L, 190, 800); x.fillText(principal, M, y); y += 78;
+  const linhas = [];
+  if (e.resultado === "embarcou") { linhas.push("Tucunaré" + (e.lugar ? " · " + e.lugar : "")); if (e.isca) linhas.push(e.isca + (e.cor ? ", " + e.cor : "")); }
+  else if (e.nota) linhas.push(e.nota);
+  const quando = new Date(e.t).toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: "numeric" });
+  linhas.push(quando + (e.cota != null ? " · rio " + (e.cota / 100).toFixed(2).replace(".", ",") + " m, " + NOME_MODO[e.modo].toLowerCase() : ""));
+  linhas.slice(0, 3).forEach((t, i) => { x.fillStyle = i === linhas.length - 1 || i === 2 ? "#9DB7C2" : "#F3F8FA"; caber(x, t, L, 46, i ? 500 : 600); x.fillText(t, M, y); y += 64; });
+  const blob = await paraBlob(c, .9);
+  abrirVisor(blob ? "" : c.toDataURL("image/jpeg", .9), blob, "O ponto exato não aparece no cartão. Se não houver botão de compartilhar, segure o dedo na imagem para salvar.");
+}
+
+// ---------- Eventos ----------
+let pend = [];
+function desenharPrev() { $("dPrev").innerHTML = pend.map((p, i) => `<span><img src="${p.capa}" alt="Foto ${i + 1} a salvar"><button data-tira="${i}" aria-label="Tirar foto ${i + 1}">×</button></span>`).join(""); }
+async function receberFotos(ev) {
+  const arqs = [...ev.target.files]; ev.target.value = "";
+  for (const f of arqs) { if (pend.length >= 6) { aviso("Até 6 fotos por registro."); break; }
+    try { pend.push(await prepararFoto(f)); desenharPrev(); } catch (e) { aviso("Não consegui ler uma das fotos."); } }
+}
+function ligar() {
+  for (const id of ["cotaHoje", "cotaOntem", "modoManual"]) { $(id).value = S[id]; $(id).addEventListener("input", e => { S[id] = e.target.value; desenharRio(); desenharAss(); guardar(); }); }
+  $("viagem").value = S.viagem; $("viagem").addEventListener("input", e => { S.viagem = e.target.value; guardar(); });
+  const campos = ["dLugar", "dResultado", "dTam", "dCausa", "dIsca", "dCor", "dTrab", "dLiga", "dTemp", "dPressao", "dBaro", "dBaroT", "dNota"];
+  for (const id of campos) { if (S.rasc[id] != null) $(id).value = S.rasc[id]; $(id).addEventListener("input", e => { S.rasc[id] = e.target.value; guardar(); if (id === "dResultado") desenharDiario(); }); }
+  document.querySelectorAll(".chips[data-k]").forEach(g => g.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; S.a[g.dataset.k] = b.dataset.v; desenharAss(); guardar(); }));
+  $("fichasTodas").innerHTML = Object.keys(FICHAS).map(botFicha).join("");
+  $("tela-assistente").addEventListener("click", e => { const b = e.target.closest("[data-ficha]"); if (b) abrirFicha(b.dataset.ficha); });
+  $("fichaFechar").addEventListener("click", () => { $("ficha").hidden = true; });
+  document.querySelector("nav").addEventListener("click", e => { const b = e.target.closest("button"); if (b) mostrar(b.dataset.tela); });
+  $("levarDiario").addEventListener("click", () => { const x = recomendar(); if (!$("dIsca").value) { $("dIsca").value = S.rasc.dIsca = x.isca.replace(/\.$/, ""); } mostrar("diario"); scrollTo(0, 0); });
+  $("dCam").addEventListener("change", receberFotos); $("dFoto").addEventListener("change", receberFotos);
+  $("dPrev").addEventListener("click", e => { const b = e.target.closest("[data-tira]"); if (b) { pend.splice(+b.dataset.tira, 1); desenharPrev(); } });
+  $("fViagem").addEventListener("change", e => { S.fViagem = e.target.value; guardar(); desenharDiario(); });
+  $("salvar").addEventListener("click", async () => {
+    const r = rio(), a = S.a, agora = Date.now(), bw = baroAgora(), tipo = $("dResultado").value, peixe = tipo !== "momento";
+    if (!peixe && !pend.length && !$("dNota").value.trim()) { aviso("Para foto do dia, inclua uma foto ou uma observação."); return; }
+    const fotos = pend; pend = []; desenharPrev();
+    const ids = []; for (let i = 0; i < fotos.length; i++) { const k = agora + "-" + i; ids.push(fotos[i].grande && await dbPut(k, fotos[i].grande) ? k : null); }
+    const e = { id: agora, t: agora, viagem: S.viagem.trim(), lugar: $("dLugar").value, resultado: tipo, nota: $("dNota").value,
+      foto: fotos[0] ? fotos[0].capa : null, minis: fotos.slice(1).map(f => f.mini), fotoIds: ids,
+      tam: peixe ? $("dTam").value : "", causa: peixe ? $("dCausa").value : "", isca: peixe ? $("dIsca").value : "", cor: peixe ? $("dCor").value : "",
+      trab: peixe ? $("dTrab").value : "", liga: peixe ? $("dLiga").value : "", temp: peixe ? $("dTemp").value : "", pressao: peixe ? $("dPressao").value : "",
+      baro: peixe ? $("dBaro").value : "", baroT: peixe ? $("dBaroT").value : "",
+      ceu: a.ceu, chuvaOntem: a.chuvaOntem, vento: a.vento, ventoKmh: bw && bw.v != null ? Math.round(bw.v) : "", ventoDe: bw && bw.dir != null ? rumo(bw.dir) : "", agua: a.agua, estrutura: a.estrutura, prof: a.prof, cota: r.cota, tend: r.tend, modo: r.modo, lua: lua(agora), lat: null, lon: null };
+    S.diario.push(e); S.rasc = { dLugar: e.lugar, dLiga: $("dLiga").value, dResultado: tipo, dBaro: $("dBaro").value, dBaroT: $("dBaroT").value };
+    for (const id of ["dTam", "dCausa", "dIsca", "dCor", "dTemp", "dNota"]) $(id).value = "";
+    if (guardar()) aviso("Registro salvo."); desenharDiario();
+    try { navigator.geolocation.getCurrentPosition(p => { e.lat = +p.coords.latitude.toFixed(5); e.lon = +p.coords.longitude.toFixed(5); guardar(); }, () => {}, { timeout: 8000 }); } catch (err) {}
+  });
+  $("lista").addEventListener("click", ev => {
+    const acha = id => S.diario.find(x => String(x.id) === id);
+    const v = ev.target.closest("[data-ver]"); if (v) { const e = acha(v.dataset.ver); if (e) verFoto(e, +v.dataset.i); return; }
+    const c = ev.target.closest("[data-cartao]"); if (c) { const e = acha(c.dataset.cartao); if (e) cartao(e); return; }
+    const b = ev.target.closest("[data-apagar]"); if (!b) return;
+    if (b.dataset.certo) { const e = acha(b.dataset.apagar); if (e) (e.fotoIds || []).forEach(k => k && dbDel(k)); S.diario = S.diario.filter(x => String(x.id) !== b.dataset.apagar); guardar(); desenharDiario(); }
+    else { b.dataset.certo = 1; b.textContent = "Toque de novo para apagar"; } });
+  $("baroAtualizar").addEventListener("click", () => baixarBaro(true));
+  $("malaLista").addEventListener("change", e => { const c = e.target.closest("[data-mala]"); if (!c) return; S.mala[c.dataset.mala] = c.checked; guardar(); desenharMala(); });
+  $("malaLimpar").addEventListener("click", e => { const b = e.currentTarget; if (b.dataset.certo) { S.mala = {}; delete b.dataset.certo; b.textContent = "Desmarcar tudo"; guardar(); desenharMala(); } else { b.dataset.certo = 1; b.textContent = "Toque de novo para desmarcar tudo"; } });
+  $("verFechar").addEventListener("click", () => { $("ver").hidden = true; });
+  $("verEnviar").addEventListener("click", async () => { try { await navigator.share({ files: [new File([verBlob], "tucuna.jpg", { type: "image/jpeg" })] }); } catch (e) {} });
+  $("copiar").addEventListener("click", async () => {
+    const col = ["t", "viagem", "lugar", "resultado", "tam", "causa", "isca", "cor", "trab", "liga", "temp", "pressao", "baro", "baroT", "ceu", "chuvaOntem", "vento", "ventoKmh", "ventoDe", "agua", "estrutura", "prof", "cota", "tend", "modo", "lua", "lat", "lon", "fotos", "nota"];
+    const q = v => '"' + String(v ?? "").replace(/"/g, '""') + '"';
+    const csv = [col.join(";"), ...S.diario.map(e => col.map(k => q(k === "t" ? new Date(e.t).toISOString() : k === "fotos" ? nFotos(e) : e[k])).join(";"))].join("\n");
+    try { await navigator.clipboard.writeText(csv); aviso("CSV copiado. Cole em uma nota ou planilha."); } catch (err) { aviso("Não consegui copiar neste aparelho."); }
+  });
+  addEventListener("claude:export", e => e.detail.setRows("#lista", S.diario.map(x => ({ Data: new Date(x.t).toLocaleString("pt-BR"), Viagem: x.viagem, Lugar: x.lugar, Resultado: x.resultado, "Tamanho (cm)": x.tam, Causa: x.causa, Isca: x.isca, Cor: x.cor, Trabalho: x.trab, Estrutura: x.estrutura, Rio: x.modo, Lua: x.lua, "Pressão (hPa)": x.baro, Fotos: nFotos(x) }))));
+}
+async function iniciar(extra) { carregar(extra); await abrirDB(); ligar(); mostrar(S.tela || "rio"); }
+window.claude?.hot?.snapshot(() => ({ ...S, diario: S.diario.map(e => ({ ...e, foto: null, minis: [] })) }));
+if (window.claude?.hot?.ready) window.claude.hot.ready(iniciar); else iniciar(window.claude?.hot?.data ?? {});
+try { if ("serviceWorker" in navigator && location.protocol === "https:" && !window.claude) navigator.serviceWorker.register("sw.js").catch(() => {}); } catch (e) {}
+</script>
+</body>
+</html>
