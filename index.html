@@ -70,7 +70,7 @@ nav button[aria-current=page]{color:var(--ac);font-weight:700;background:#0F2A39
 .out p+p{margin-top:6px}
 #ver img{flex:1;min-height:0;width:100%;object-fit:contain;border-radius:12px}
 </style>
-<header><h1>Tucuna</h1><span class="tag">v0.5</span></header>
+<header><h1>Tucuna</h1><span class="tag">v0.6</span></header>
 <main>
 
 <section id="tela-rio">
@@ -87,6 +87,7 @@ nav button[aria-current=page]{color:var(--ac);font-weight:700;background:#0F2A39
   </div>
   <div class="card out" id="rioOut"></div>
   <div class="card out"><h2>Aviso de repiquete</h2><div id="cimaOut"></div></div>
+  <div class="card out"><h2>Rio Branco em Caracaraí</h2><p class="mut">Para pescaria no Xeruini, Itapará ou Água Boa.</p><div id="brancoOut"></div></div>
   <div class="card out">
     <h2>Pressão e vento</h2>
     <div id="baroOut"></div>
@@ -446,9 +447,26 @@ function desenharCima() {
     ${velho ? `<p>A última leitura rio acima tem mais de 36 horas. Atualize quando tiver sinal.</p>` : a ? `<p>${a.txt}</p><p>Leve os dois conjuntos armados e pergunte ao guia por lago central e água parada.</p>` : `<p>Nenhuma das duas estações subiu o bastante nos últimos 6 dias. Dos 62 repiquetes do histórico, 58 foram precedidos por subida em Curicuriari; 4 vieram sem aviso (provavelmente chuva mais perto ou afluente abaixo das estações).</p>`}
     ${linhas}<p class="forca">Histórico da ANA, 1990 a 2026, de setembro a fevereiro. Num dia qualquer da temporada, a chance de Barcelos subir assim em 20 dias é de 24%. Lido há ${Date.now() - u.t < 36e5 ? "menos de 1 hora" : Math.round((Date.now() - u.t) / 36e5) + " h"}.</p>`;
 }
+// Rio Branco em Caracaraí (ANA 14710000, 1990 a 2026): mesma tabela por terço de mês.
+const DEKB = [[96,157,315],[83,150,305],[74,137,295],[54,131,305],[45,142,284],[41,118,294],[50,122,281],[50,132,300],[44,135,275],[43,136,297],[55,152,394],[85,233,430],[161,293,510],[238,455,637],[275,579,752],[352,630,830],[428,671,811],[437,684,816],[457,677,852],[482,658,825],[487,645,814],[446,641,804],[420,587,734],[357,507,694],[265,401,577],[232,349,487],[203,312,414],[156,278,363],[146,233,333],[138,207,305],[139,192,292],[132,189,296],[118,188,373],[90,190,299],[95,166,280],[109,158,332]];
+async function baixarBranco() {
+  const L = await lerANA("14710000", 4), o = L.perto(24), t3 = L.perto(72);
+  S.rioBranco = { t: Date.now(), v: Math.round(L[0].v), q: L[0].q, d1: o ? Math.round(L[0].v - o.v) : null, d3: t3 ? Math.round(L[0].v - t3.v) : null };
+}
+function desenharBranco() {
+  const el = $("brancoOut"); if (!el) return; const u = S.rioBranco;
+  if (!u) { el.innerHTML = `<p class="mut">${window.claude ? "Dentro do Claude o app não lê a ANA. Funciona no app instalado." : "Sem leitura. Com sinal, o app busca sozinho."}</p>`; return; }
+  const d = new Date(), ne = DEKB[d.getMonth() * 3 + Math.min(2, Math.floor((d.getDate() - 1) / 10))], dif = u.v - ne[1], velho = Date.now() - u.t > 36 * 36e5;
+  const t = u.d1 == null ? "sem leitura de ontem" : Math.abs(u.d1) < 1 ? "Estável" : (u.d1 < 0 ? "Descendo " : "Subindo ") + Math.abs(u.d1) + " cm/dia";
+  el.innerHTML = `<div class="big">${(u.v / 100).toFixed(2).replace(".", ",")} m</div><p class="mut">${t}${u.d3 == null ? "" : ` · em 3 dias: ${u.d3 > 0 ? "+" : ""}${u.d3} cm`}</p>
+    ${u.d1 >= 10 ? `<p style="color:#FF8A65"><b>Repiquete no Rio Branco.</b> Leve os dois conjuntos armados e procure lago e água parada.</p>` : ""}
+    <h3>Para esta época</h3><p>O normal é ${ne[1]} cm; na maioria dos anos fica entre ${ne[0]} e ${ne[2]} cm. Hoje está ${Math.abs(dif) < 10 ? "no normal" : Math.abs(dif) + " cm " + (dif < 0 ? "abaixo" : "acima") + " do normal"}${u.v < ne[0] ? ", mais baixo que em 85% dos anos" : u.v > ne[2] ? ", mais alto que em 85% dos anos" : ""}.</p>
+    <h3>Como ler</h3><p>O Rio Branco muda mais rápido que o Negro: de outubro a março são cerca de 7 repiquetes por temporada, com subida típica de 60 cm em uma semana. Caracaraí fica rio acima das bocas do Xeruini, do Itapará e do Água Boa: mostra a tendência da região, não a cota de cada afluente.</p>
+    <p class="forca">${velho ? "Leitura com mais de 36 horas. " : ""}ANA, estação 14710000, leitura de ${u.q} (hora de Brasília). Histórico de 1990 a 2026. Ainda não muda o modo do rio nem a recomendação do Assistente.</p>`;
+}
 async function baixarRio(manual) {
   if (window.claude) { if (manual) aviso("Dentro do Claude não dá para buscar. Funciona no app instalado."); return false; }
-  const cima = baixarCima().then(ok => { if (ok) { guardar(); desenharCima(); desenharAss(); } }).catch(() => {});
+  const cima = Promise.all([baixarCima().then(ok => { if (ok) { guardar(); desenharCima(); desenharAss(); } }).catch(() => {}), baixarBranco().then(() => { guardar(); desenharBranco(); }).catch(() => {})]);
   try {
     const L = await lerANA("14480002", 4), o = L.perto(24), t3 = L.perto(72);
     if (!o) throw new Error("curto");
@@ -530,7 +548,7 @@ function mostrar(tela) {
   S.tela = tela;
   for (const t of ["rio", "assistente", "diario", "mala"]) $("tela-" + t).hidden = t !== tela;
   document.querySelectorAll("nav button").forEach(b => b.dataset.tela === tela ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
-  desenharRio(); desenharCima(); desenharBaro(); desenharAss(); desenharDiario(); desenharMala(); guardar();
+  desenharRio(); desenharCima(); desenharBranco(); desenharBaro(); desenharAss(); desenharDiario(); desenharMala(); guardar();
   if (tela === "rio" && (!S.baro || Date.now() - S.baro.t > 6 * 36e5)) baixarBaro(false);
   if (!S.rioAna || Date.now() - S.rioAna.t > 3 * 36e5) baixarRio(false);
   if (tela === "diario") buscarPressao();
