@@ -70,13 +70,14 @@ nav button[aria-current=page]{color:var(--ac);font-weight:700;background:#0F2A39
 .out p+p{margin-top:6px}
 #ver img{flex:1;min-height:0;width:100%;object-fit:contain;border-radius:12px}
 </style>
-<header><h1>Tucuna</h1><span class="tag">protótipo v0.3</span></header>
+<header><h1>Tucuna</h1><span class="tag">v0.4</span></header>
 <main>
 
 <section id="tela-rio">
   <div class="card">
     <h2>Rio Negro em Barcelos</h2>
-    <p class="mut">Digite as cotas do widget ou da ANA (estação 14480002). A leitura automática entra na versão instalável.</p>
+    <p class="mut" id="rioAna"></p>
+    <button class="btn sec" id="rioAtualizar" style="margin-bottom:10px">Ler o nível na ANA agora</button>
     <div class="row">
       <div class="f"><label for="cotaHoje">Cota de hoje (cm)</label><input id="cotaHoje" inputmode="numeric" placeholder="ex.: 686"></div>
       <div class="f"><label for="cotaOntem">Cota de ontem (cm)</label><input id="cotaOntem" inputmode="numeric" placeholder="ex.: 694"></div>
@@ -231,8 +232,8 @@ function rio() {
   if (modo === "auto") {
     if (!isFinite(h)) modo = "indef";
     else if (tend != null && tend >= 10) modo = "repiquete";
-    else if (h < 450) modo = "seca";
-    else if (h > 800) modo = "cheia";
+    else if (h < 230) modo = "seca";
+    else if (h > 600) modo = "cheia";
     else if (tend != null && tend <= -1) modo = "baixando";
     else modo = "estavel";
   }
@@ -385,15 +386,45 @@ function desenharMala() {
   $("malaConta").textContent = `(${ok} de ${tot})`;
 }
 
+// Cotas históricas de Barcelos (ANA, estação 14480002, 1990 a 2026): para cada terço de mês, o nível que só 15% dos dias ficaram abaixo, a mediana e o nível que 85% ficaram abaixo.
+const DEK = [[257,376,471],[243,368,489],[232,374,494],[220,372,514],[214,378,541],[201,397,536],[228,392,563],[252,410,570],[288,448,582],[332,498,617],[383,520,646],[448,566,685],[533,638,743],[616,724,812],[705,796,859],[760,849,911],[797,882,940],[808,897,947],[798,900,956],[770,898,962],[734,858,939],[702,809,914],[667,760,864],[604,690,793],[523,625,722],[441,548,640],[379,491,568],[345,430,507],[291,379,467],[256,358,452],[255,346,441],[268,355,432],[262,364,437],[260,368,438],[241,363,459],[261,364,451]];
+function normalEpoca(d) { d = d || new Date(); return DEK[d.getMonth() * 3 + Math.min(2, Math.floor((d.getDate() - 1) / 10))]; }
+async function baixarRio(manual) {
+  if (window.claude) { if (manual) aviso("Dentro do Claude não dá para buscar. Funciona no app instalado."); return false; }
+  try {
+    const f = d => String(d.getDate()).padStart(2, "0") + "/" + String(d.getMonth() + 1).padStart(2, "0") + "/" + d.getFullYear();
+    const r = await fetch("https://telemetriaws1.ana.gov.br/ServiceANA.asmx/DadosHidrometeorologicos?codEstacao=14480002&dataInicio=" + f(new Date(Date.now() - 4 * 864e5)) + "&dataFim=" + f(new Date(Date.now() + 864e5)));
+    const x = new DOMParser().parseFromString(await r.text(), "text/xml");
+    const L = [...x.getElementsByTagName("DadosHidrometereologicos")].map(e => {
+      const q = k => ((e.getElementsByTagName(k)[0] || {}).textContent || "").trim();
+      const m = q("DataHora").match(/(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)/), v = parseFloat(q("Nivel"));
+      return m && isFinite(v) ? { t: Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5]), v, q: m[3] + "/" + m[2] + " às " + m[4] + ":" + m[5] } : null;
+    }).filter(Boolean).sort((a, b) => b.t - a.t);
+    if (!L.length) throw new Error("vazio");
+    const perto = h => L.reduce((a, b) => Math.abs(b.t - (L[0].t - h * 36e5)) < Math.abs(a.t - (L[0].t - h * 36e5)) ? b : a);
+    const o = perto(24), t3 = perto(72);
+    if (L[0].t - o.t < 18 * 36e5) throw new Error("curto");
+    S.cotaHoje = String(Math.round(L[0].v)); S.cotaOntem = String(Math.round(o.v));
+    S.rioAna = { t: Date.now(), quando: L[0].q, d3: L[0].t - t3.t > 60 * 36e5 ? Math.round(L[0].v - t3.v) : null };
+    $("cotaHoje").value = S.cotaHoje; $("cotaOntem").value = S.cotaOntem;
+    guardar(); desenharRio(); desenharAss(); if (manual) aviso("Nível lido na ANA: " + S.cotaHoje + " cm."); return true;
+  } catch (e) { if (manual) aviso("Não consegui ler a ANA agora. Fica valendo o último nível guardado."); return false; }
+}
 // ---------- Telas ----------
 function esc(s) { return String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
 function desenharRio() {
   const r = rio(), [txt, forca] = TXT_MODO[r.modo];
   const t = r.tend == null ? "–" : Math.abs(r.tend) < 1 ? "Estável" : (r.tend < 0 ? "Descendo " : "Subindo ") + Math.abs(Math.round(r.tend)) + " cm/dia";
+  const ne = normalEpoca(), dif = r.cota == null ? 0 : Math.round(r.cota - ne[1]);
+  const ep = `O normal é ${ne[1]} cm; na maioria dos anos fica entre ${ne[0]} e ${ne[2]} cm. Hoje está ${Math.abs(dif) < 10 ? "no normal" : Math.abs(dif) + " cm " + (dif < 0 ? "abaixo" : "acima") + " do normal"}${r.cota != null && r.cota < ne[0] ? ", mais baixo que em 85% dos anos" : r.cota != null && r.cota > ne[2] ? ", mais alto que em 85% dos anos" : ""}.`;
   $("rioOut").innerHTML = `<div class="big">${r.cota == null ? "–" : (r.cota / 100).toFixed(2).replace(".", ",") + " m"}</div><p class="mut">${t}</p>
     <h3>Modo do rio</h3><p><b>${NOME_MODO[r.modo]}</b></p><p>${txt}</p>${forca ? `<p class="forca">Evidência: ${forca}</p>` : ""}
     <h3>Sempre</h3><p>Pergunte ao guia por lago central apartado do rio. Três fontes em três rios apontam o lago central para peixe acima de 75 cm.</p>
-    <p class="forca">As faixas de cota (450 e 800 cm) são provisórias.</p>`;
+    ${r.cota == null ? "" : `<h3>Para esta época</h3><p>${ep}</p><p class="forca">Histórico da ANA em Barcelos, 1990 a 2026.</p>`}
+    <p class="forca">Seca extrema abaixo de 230 cm (o fundo que o rio atinge em metade dos anos). Cheia acima de 600 cm é faixa provisória: falta confirmar com guia a cota em que a água entra no igapó.</p>`;
+  const an = S.rioAna;
+  $("rioAna").textContent = an ? `Leitura da ANA (estação 14480002) de ${an.quando}, hora de Brasília${an.d3 == null ? "" : `. Em 3 dias: ${an.d3 > 0 ? "+" : ""}${an.d3} cm`}. Baixada há ${Date.now() - an.t < 36e5 ? "menos de 1 hora" : Math.round((Date.now() - an.t) / 36e5) + " h"}.`
+    : window.claude ? "Dentro do Claude o app não lê a ANA sozinho. Digite as cotas, ou use o app instalado." : "Cotas digitadas à mão. Com sinal, o app lê a ANA sozinho.";
 }
 function desenharAss() {
   document.querySelectorAll(".chips[data-k]").forEach(g => g.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(S.a[g.dataset.k] === b.dataset.v))));
@@ -440,6 +471,7 @@ function desenharDiario() {
       ${e.resultado === "momento" ? "" : `<span>${esc(e.isca || "isca não informada")}${e.cor ? ", " + esc(e.cor) : ""} · ${esc(e.trab)}</span><br>`}
       ${e.nota ? `<span>${esc(e.nota)}</span><br>` : ""}
       <small>${d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })} · ${esc(e.lugar || "sem lugar")}${e.resultado === "momento" ? "" : " · " + esc(e.estrutura) + " · lua " + esc(e.lua)}${e.baro ? " · " + esc(e.baro) + " hPa" : ""}</small>
+      ${e.lat != null ? `<small><a href="https://maps.apple.com/?ll=${e.lat},${e.lon}&q=${encodeURIComponent(e.lugar || "Ponto de pesca")}" target="_blank" rel="noopener" style="color:var(--ac)">Ponto no GPS guardado: abrir no mapa</a></small>` : ""}
       <div>${e.resultado === "embarcou" || e.foto ? `<button class="btn sec min" data-cartao="${e.id}">Cartão</button>` : ""}<button class="btn sec min" data-apagar="${e.id}">Apagar</button></div></div></div>`;
   }
   $("lista").innerHTML = html || `<p class="mut">Nenhum registro ainda. O diário é o que vai confirmar ou derrubar as regras.</p>`;
@@ -451,6 +483,7 @@ function mostrar(tela) {
   document.querySelectorAll("nav button").forEach(b => b.dataset.tela === tela ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
   desenharRio(); desenharBaro(); desenharAss(); desenharDiario(); desenharMala(); guardar();
   if (tela === "rio" && (!S.baro || Date.now() - S.baro.t > 6 * 36e5)) baixarBaro(false);
+  if (!S.rioAna || Date.now() - S.rioAna.t > 3 * 36e5) baixarRio(false);
   if (tela === "diario") buscarPressao();
 }
 
@@ -560,7 +593,7 @@ async function receberFotos(ev) {
     try { pend.push(await prepararFoto(f)); desenharPrev(); } catch (e) { aviso("Não consegui ler uma das fotos."); } }
 }
 function ligar() {
-  for (const id of ["cotaHoje", "cotaOntem", "modoManual"]) { $(id).value = S[id]; $(id).addEventListener("input", e => { S[id] = e.target.value; desenharRio(); desenharAss(); guardar(); }); }
+  for (const id of ["cotaHoje", "cotaOntem", "modoManual"]) { $(id).value = S[id]; $(id).addEventListener("input", e => { S[id] = e.target.value; if (id !== "modoManual") S.rioAna = null; desenharRio(); desenharAss(); guardar(); }); }
   $("viagem").value = S.viagem; $("viagem").addEventListener("input", e => { S.viagem = e.target.value; guardar(); });
   const campos = ["dLugar", "dResultado", "dTam", "dCausa", "dIsca", "dCor", "dTrab", "dLiga", "dTemp", "dPressao", "dBaro", "dBaroT", "dNota"];
   for (const id of campos) { if (S.rasc[id] != null) $(id).value = S.rasc[id]; $(id).addEventListener("input", e => { S.rasc[id] = e.target.value; guardar(); if (id === "dResultado") desenharDiario(); }); }
@@ -587,7 +620,7 @@ function ligar() {
     S.diario.push(e); S.rasc = { dLugar: e.lugar, dLiga: $("dLiga").value, dResultado: tipo, dBaro: $("dBaro").value, dBaroT: $("dBaroT").value };
     for (const id of ["dTam", "dCausa", "dIsca", "dCor", "dTemp", "dNota"]) $(id).value = "";
     if (guardar()) aviso("Registro salvo."); desenharDiario();
-    try { navigator.geolocation.getCurrentPosition(p => { e.lat = +p.coords.latitude.toFixed(5); e.lon = +p.coords.longitude.toFixed(5); guardar(); }, () => {}, { timeout: 8000 }); } catch (err) {}
+    try { navigator.geolocation.getCurrentPosition(p => { e.lat = +p.coords.latitude.toFixed(5); e.lon = +p.coords.longitude.toFixed(5); guardar(); desenharDiario(); }, () => {}, { timeout: 20000, enableHighAccuracy: true, maximumAge: 60000 }); } catch (err) {}
   });
   $("lista").addEventListener("click", ev => {
     const acha = id => S.diario.find(x => String(x.id) === id);
@@ -597,6 +630,7 @@ function ligar() {
     if (b.dataset.certo) { const e = acha(b.dataset.apagar); if (e) (e.fotoIds || []).forEach(k => k && dbDel(k)); S.diario = S.diario.filter(x => String(x.id) !== b.dataset.apagar); guardar(); desenharDiario(); }
     else { b.dataset.certo = 1; b.textContent = "Toque de novo para apagar"; } });
   $("baroAtualizar").addEventListener("click", () => baixarBaro(true));
+  $("rioAtualizar").addEventListener("click", () => baixarRio(true));
   $("malaLista").addEventListener("change", e => { const c = e.target.closest("[data-mala]"); if (!c) return; S.mala[c.dataset.mala] = c.checked; guardar(); desenharMala(); });
   $("malaLimpar").addEventListener("click", e => { const b = e.currentTarget; if (b.dataset.certo) { S.mala = {}; delete b.dataset.certo; b.textContent = "Desmarcar tudo"; guardar(); desenharMala(); } else { b.dataset.certo = 1; b.textContent = "Toque de novo para desmarcar tudo"; } });
   $("verFechar").addEventListener("click", () => { $("ver").hidden = true; });

@@ -1,4 +1,4 @@
-const C="tucuna-v5",A=["./","index.html","manifest.webmanifest","icon-180.png","icon-512.png"];
+const C="tucuna-v6",A=["./","index.html","manifest.webmanifest","icon-180.png","icon-512.png"];
 self.addEventListener("install",e=>e.waitUntil(caches.open(C).then(c=>c.addAll(A)).then(()=>self.skipWaiting())));
 self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 // Mesmo endereço: tenta a rede (pega atualização) e cai no que está guardado se estiver sem sinal. Outros endereços (previsão, ANA) passam direto.
