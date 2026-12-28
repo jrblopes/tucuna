@@ -70,7 +70,7 @@ nav button[aria-current=page]{color:var(--ac);font-weight:700;background:#0F2A39
 .out p+p{margin-top:6px}
 #ver img{flex:1;min-height:0;width:100%;object-fit:contain;border-radius:12px}
 </style>
-<header><h1>Tucuna</h1><span class="tag">v0.7</span></header>
+<header><h1>Tucuna</h1><span class="tag">v0.8</span></header>
 <main>
 
 <section id="tela-rio">
@@ -108,7 +108,7 @@ nav button[aria-current=page]{color:var(--ac);font-weight:700;background:#0F2A39
     <div class="lbl">Profundidade</div><div class="chips" data-k="prof"><button data-v="raso">Raso, até 1 m</button><button data-v="medio">De 1 a 3 m</button><button data-v="fundo">Mais de 3 m</button></div>
     <div class="lbl">O que o peixe fez</div><div class="chips" data-k="resp"><button data-v="nada">Ainda nada</button><button data-v="rebojou">Rebojou e errou</button><button data-v="bateu">Bateu e não ferrou</button><button data-v="seguiu">Seguiu e não pegou</button><button data-v="sumido">Uma hora sem ação</button><button data-v="embarcou">Embarcou</button></div>
   </div>
-  <div class="card out"><h2>Sugestão completa</h2><div id="assOut"></div></div>
+  <div class="card out"><h2>Sugestão completa</h2><p class="mut">Montada com as suas respostas acima, o nível do rio e a hora do celular.</p><div id="assOut"></div></div>
   <button class="btn sec" id="levarDiario">Registrar este arremesso no diário</button>
   <div class="card">
     <h2>Como trabalhar cada isca</h2>
@@ -275,6 +275,7 @@ function recomendar() {
     humor = "Ativo";
     if (a.prof === "raso" && (r.modo === "seca" || r.modo === "baixando")) { isca = "Isca silenciosa: stick sem rattlin ou shad com spinner."; trab = "Contínuo, sem barulho. Raso em água baixa espanta com isca ruidosa."; forca = "média"; }
     else if (a.prof === "fundo") { isca = "Meia-água de barbela longa (1,5 a 3 m) ou jig."; trab = "Rápido na meia-água; jig com toques na meia-água."; forca = "fraca"; }
+    else if (hora >= 9 && hora < 16 && a.estrutura !== "rebojo") { isca = "Meia-água ou shad junto à sombra. Hélice ou zara só se aparecer peixe caçando."; trab = "Arremesse rente à galhada, ao barranco e à sombra. Ritmo médio."; forca = "fraca"; }
     else { isca = "Hélice de 14 cm, zara (T20) ou stick."; trab = "Rápido e contínuo. Stick na esticada."; forca = "forte"; }
   }
   if (a.estrutura === "galhada" && /Jig/.test(isca)) trab += " Jig de pelo com anzol exposto só na borda da galhada; dentro dela, shad com offset.";
@@ -286,8 +287,8 @@ function recomendar() {
     if (["lago", "praia", "boca", "pedral"].includes(a.estrutura)) onde += " Com vento forte em lago ou rio largo, comece pela margem onde o vento bate: ele empurra comida e peixe miúdo para lá, e o tucunaré vai atrás.";
     if (a.agua === "turva") ventoTxt = "Vento forte com água turva: o peixe caça mais pelo som. Dê preferência a isca de vibração e barulho, como spinner bait ou meia-água com rattlin.";
   }
-  const janela = hora < 9 ? "Janela da manhã: pouca luz e peixe miúdo ativo. É a melhor hora para isca de superfície."
-    : hora >= 16 ? "Janela da tarde: o peixe miúdo encosta no raso e o tucunaré vai atrás. Superfície e raseiro."
+  const janela = hora < 9 ? "Janela da manhã: pouca luz e peixe miúdo ativo. É a melhor hora para isca de superfície" + (humor === "Manhoso" ? ", mas com o peixe manhoso use superfície menor e mais lenta (stick) ou meia-água." : ".")
+    : hora >= 16 ? "Janela da tarde: o peixe miúdo encosta no raso e o tucunaré vai atrás. Superfície e raseiro" + (humor === "Manhoso" ? ", com isca menor e mais lenta enquanto o peixe estiver manhoso." : ".")
     : a.ceu === "sol" ? "Sol alto: o peixe procura sombra e água um pouco mais funda. Galhada e tronco, com shad ou jig."
     : "Meio do dia com céu fechado: pode render como a manhã, não precisa parar para o almoço.";
   const aguaTrab = a.agua === "turva" ? "Água turva: o peixe demora a achar a isca. Vá mais devagar." : a.agua === "clara" ? "Água clara: arremesso mais longo, o peixe vê o barco." : "";
