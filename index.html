@@ -391,7 +391,10 @@ function desenharMala() {
 // Cotas históricas de Barcelos (ANA, estação 14480002, 1990 a 2026): para cada terço de mês, o nível que só 15% dos dias ficaram abaixo, a mediana e o nível que 85% ficaram abaixo.
 const DEK = [[257,376,471],[243,368,489],[232,374,494],[220,372,514],[214,378,541],[201,397,536],[228,392,563],[252,410,570],[288,448,582],[332,498,617],[383,520,646],[448,566,685],[533,638,743],[616,724,812],[705,796,859],[760,849,911],[797,882,940],[808,897,947],[798,900,956],[770,898,962],[734,858,939],[702,809,914],[667,760,864],[604,690,793],[523,625,722],[441,548,640],[379,491,568],[345,430,507],[291,379,467],[256,358,452],[255,346,441],[268,355,432],[262,364,437],[260,368,438],[241,363,459],[261,364,451]];
 function normalEpoca(d) { d = d || new Date(); return DEK[d.getMonth() * 3 + Math.min(2, Math.floor((d.getDate() - 1) / 10))]; }
-async function lerANA(cod, dias) {
+async function lerANA(cod, dias) {   // uma segunda tentativa se a ANA falhar
+  try { return await lerANA1(cod, dias); } catch (e) { await new Promise(r => setTimeout(r, 1500)); return lerANA1(cod, dias); }
+}
+async function lerANA1(cod, dias) {
   const f = d => String(d.getDate()).padStart(2, "0") + "/" + String(d.getMonth() + 1).padStart(2, "0") + "/" + d.getFullYear();
   const r = await fetch("https://telemetriaws1.ana.gov.br/ServiceANA.asmx/DadosHidrometeorologicos?codEstacao=" + cod + "&dataInicio=" + f(new Date(Date.now() - dias * 864e5)) + "&dataFim=" + f(new Date(Date.now() + 864e5)));
   const x = new DOMParser().parseFromString(await r.text(), "text/xml");
