@@ -70,7 +70,7 @@ nav button[aria-current=page]{color:var(--ac);font-weight:700;background:#0F2A39
 .out p+p{margin-top:6px}
 #ver img{flex:1;min-height:0;width:100%;object-fit:contain;border-radius:12px}
 </style>
-<header><h1>Tucuna</h1><span class="tag">v0.4</span></header>
+<header><h1>Tucuna</h1><span class="tag">v0.5</span></header>
 <main>
 
 <section id="tela-rio">
@@ -86,6 +86,7 @@ nav button[aria-current=page]{color:var(--ac);font-weight:700;background:#0F2A39
       <select id="modoManual"><option value="auto">Calcular pelas cotas</option><option value="baixando">Baixando na caixa</option><option value="estavel">Estável</option><option value="repiquete">Repiquete</option><option value="cheia">Cheia, água no igapó</option><option value="seca">Seca extrema</option></select></div>
   </div>
   <div class="card out" id="rioOut"></div>
+  <div class="card out"><h2>Aviso de repiquete</h2><div id="cimaOut"></div></div>
   <div class="card out">
     <h2>Pressão e vento</h2>
     <div id="baroOut"></div>
@@ -389,26 +390,73 @@ function desenharMala() {
 // Cotas históricas de Barcelos (ANA, estação 14480002, 1990 a 2026): para cada terço de mês, o nível que só 15% dos dias ficaram abaixo, a mediana e o nível que 85% ficaram abaixo.
 const DEK = [[257,376,471],[243,368,489],[232,374,494],[220,372,514],[214,378,541],[201,397,536],[228,392,563],[252,410,570],[288,448,582],[332,498,617],[383,520,646],[448,566,685],[533,638,743],[616,724,812],[705,796,859],[760,849,911],[797,882,940],[808,897,947],[798,900,956],[770,898,962],[734,858,939],[702,809,914],[667,760,864],[604,690,793],[523,625,722],[441,548,640],[379,491,568],[345,430,507],[291,379,467],[256,358,452],[255,346,441],[268,355,432],[262,364,437],[260,368,438],[241,363,459],[261,364,451]];
 function normalEpoca(d) { d = d || new Date(); return DEK[d.getMonth() * 3 + Math.min(2, Math.floor((d.getDate() - 1) / 10))]; }
+async function lerANA(cod, dias) {
+  const f = d => String(d.getDate()).padStart(2, "0") + "/" + String(d.getMonth() + 1).padStart(2, "0") + "/" + d.getFullYear();
+  const r = await fetch("https://telemetriaws1.ana.gov.br/ServiceANA.asmx/DadosHidrometeorologicos?codEstacao=" + cod + "&dataInicio=" + f(new Date(Date.now() - dias * 864e5)) + "&dataFim=" + f(new Date(Date.now() + 864e5)));
+  const x = new DOMParser().parseFromString(await r.text(), "text/xml");
+  const L = [...x.getElementsByTagName("DadosHidrometereologicos")].map(e => {
+    const q = k => ((e.getElementsByTagName(k)[0] || {}).textContent || "").trim();
+    const m = q("DataHora").match(/(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)/), v = parseFloat(q("Nivel"));
+    return m && isFinite(v) ? { t: Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5]), v, q: m[3] + "/" + m[2] + " às " + m[4] + ":" + m[5] } : null;
+  }).filter(Boolean).sort((a, b) => b.t - a.t);
+  if (!L.length) throw new Error("vazio");
+  L.perto = h => { const alvo = L[0].t - h * 36e5; const x = L.reduce((a, b) => Math.abs(b.t - alvo) < Math.abs(a.t - alvo) ? b : a); return Math.abs(x.t - alvo) < 6 * 36e5 ? x : null; };
+  return L;
+}
+// Estações rio acima de Barcelos. Números do histórico da ANA, 1990 a 2026, de setembro a fevereiro (62 repiquetes em Barcelos):
+// forte/atencao = subida em 2 dias (cm) que dispara o aviso; pF/pA = em quantos % dos casos Barcelos passou a subir 10 cm/dia ou mais em até 20 dias; dias = prazo [de, mediana, até].
+const CIMA = [
+  { k: "ser", cod: "14420000", nome: "Serrinha", onde: "perto de Santa Isabel do Rio Negro", forte: 30, pF: 78, dF: [2, 4, 5], atencao: 15, pA: 43, dA: [5, 6, 8] },
+  { k: "cur", cod: "14330000", nome: "Curicuriari", onde: "perto de São Gabriel da Cachoeira", forte: 50, pF: 66, dF: [4, 6, 8], atencao: 30, pA: 46, dA: [4, 7, 9] }
+];
+async function baixarCima() {
+  const res = {};
+  await Promise.all(CIMA.map(async c => {
+    try {
+      const L = await lerANA(c.cod, 9), o1 = L.perto(24);
+      let r48 = null, ha = 0;   // maior subida em 48 h dos últimos 6 dias, e há quantos dias ela terminou
+      for (let k = 0; k <= 5; k++) { const a = L.perto(24 * k), b = L.perto(24 * k + 48); if (a && b && (r48 == null || a.v - b.v > r48)) { r48 = Math.round(a.v - b.v); ha = k; } }
+      res[c.k] = { v: Math.round(L[0].v), q: L[0].q, d1: o1 ? Math.round(L[0].v - o1.v) : null, r48, ha };
+    } catch (e) {}
+  }));
+  if (Object.keys(res).length) { S.rioCima = { t: Date.now(), ...res }; return true; }
+  return false;
+}
+function avisoRepiquete() {
+  const u = S.rioCima; if (!u || Date.now() - u.t > 36 * 36e5) return null;
+  let melhor = null;
+  for (const c of CIMA) {
+    const e = u[c.k]; if (!e || e.r48 == null) continue;
+    const nivel = e.r48 >= c.forte ? 2 : e.r48 >= c.atencao ? 1 : 0; if (!nivel) continue;
+    const p = nivel === 2 ? c.pF : c.pA, d = nivel === 2 ? c.dF : c.dA, de = d[0] - e.ha, ate = d[2] - e.ha;
+    if (ate < 0) continue;
+    const quando = de <= 0 ? `de hoje até ${ate === 0 ? "hoje" : "daqui a " + ate + " dia" + (ate > 1 ? "s" : "")}` : `entre ${de} e ${ate} dias`;
+    const a = { nivel, p, quando, txt: `${c.nome} (${c.onde}) subiu ${e.r48} cm em 2 dias${e.ha ? ", há " + e.ha + " dia" + (e.ha > 1 ? "s" : "") : ""}. No histórico, em ${p}% das vezes Barcelos passou a subir 10 cm por dia ou mais; quando acontece, costuma ser ${quando}.` };
+    if (!melhor || a.nivel > melhor.nivel || (a.nivel === melhor.nivel && a.p > melhor.p)) melhor = a;
+  }
+  return melhor;
+}
+function desenharCima() {
+  const el = $("cimaOut"); if (!el) return;
+  const u = S.rioCima;
+  if (!u) { el.innerHTML = `<p class="mut">${window.claude ? "Dentro do Claude o app não lê a ANA. Funciona no app instalado." : "Sem leitura das estações rio acima. Com sinal, o app busca sozinho."}</p>`; return; }
+  const a = avisoRepiquete(), velho = Date.now() - u.t > 36 * 36e5;
+  const linhas = CIMA.map(c => { const e = u[c.k]; return e ? `<p><b>${c.nome}</b>, ${c.onde}: ${e.v} cm, ${e.d1 == null ? "sem leitura de ontem" : Math.abs(e.d1) < 1 ? "parado" : (e.d1 > 0 ? "subindo " : "descendo ") + Math.abs(e.d1) + " cm/dia"}.</p>` : `<p><b>${c.nome}</b>: sem leitura.</p>`; }).join("");
+  el.innerHTML = `<div class="big" style="font-size:22px;color:${a ? (a.nivel === 2 ? "#FF8A65" : "#F2C14E") : "inherit"}">${velho ? "Leitura vencida" : a ? (a.nivel === 2 ? "Alerta de repiquete" : "Atenção: pode vir repiquete") : "Sem sinal de repiquete rio acima"}</div>
+    ${velho ? `<p>A última leitura rio acima tem mais de 36 horas. Atualize quando tiver sinal.</p>` : a ? `<p>${a.txt}</p><p>Leve os dois conjuntos armados e pergunte ao guia por lago central e água parada.</p>` : `<p>Nenhuma das duas estações subiu o bastante nos últimos 6 dias. Dos 62 repiquetes do histórico, 58 foram precedidos por subida em Curicuriari; 4 vieram sem aviso, por chuva mais perto.</p>`}
+    ${linhas}<p class="forca">Histórico da ANA, 1990 a 2026, de setembro a fevereiro. Num dia qualquer da temporada, a chance de Barcelos subir assim em 20 dias é de 24%. Lido há ${Date.now() - u.t < 36e5 ? "menos de 1 hora" : Math.round((Date.now() - u.t) / 36e5) + " h"}.</p>`;
+}
 async function baixarRio(manual) {
   if (window.claude) { if (manual) aviso("Dentro do Claude não dá para buscar. Funciona no app instalado."); return false; }
+  const cima = baixarCima().then(ok => { if (ok) { guardar(); desenharCima(); desenharAss(); } }).catch(() => {});
   try {
-    const f = d => String(d.getDate()).padStart(2, "0") + "/" + String(d.getMonth() + 1).padStart(2, "0") + "/" + d.getFullYear();
-    const r = await fetch("https://telemetriaws1.ana.gov.br/ServiceANA.asmx/DadosHidrometeorologicos?codEstacao=14480002&dataInicio=" + f(new Date(Date.now() - 4 * 864e5)) + "&dataFim=" + f(new Date(Date.now() + 864e5)));
-    const x = new DOMParser().parseFromString(await r.text(), "text/xml");
-    const L = [...x.getElementsByTagName("DadosHidrometereologicos")].map(e => {
-      const q = k => ((e.getElementsByTagName(k)[0] || {}).textContent || "").trim();
-      const m = q("DataHora").match(/(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)/), v = parseFloat(q("Nivel"));
-      return m && isFinite(v) ? { t: Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5]), v, q: m[3] + "/" + m[2] + " às " + m[4] + ":" + m[5] } : null;
-    }).filter(Boolean).sort((a, b) => b.t - a.t);
-    if (!L.length) throw new Error("vazio");
-    const perto = h => L.reduce((a, b) => Math.abs(b.t - (L[0].t - h * 36e5)) < Math.abs(a.t - (L[0].t - h * 36e5)) ? b : a);
-    const o = perto(24), t3 = perto(72);
-    if (L[0].t - o.t < 18 * 36e5) throw new Error("curto");
+    const L = await lerANA("14480002", 4), o = L.perto(24), t3 = L.perto(72);
+    if (!o) throw new Error("curto");
     S.cotaHoje = String(Math.round(L[0].v)); S.cotaOntem = String(Math.round(o.v));
-    S.rioAna = { t: Date.now(), quando: L[0].q, d3: L[0].t - t3.t > 60 * 36e5 ? Math.round(L[0].v - t3.v) : null };
+    S.rioAna = { t: Date.now(), quando: L[0].q, d3: t3 ? Math.round(L[0].v - t3.v) : null };
     $("cotaHoje").value = S.cotaHoje; $("cotaOntem").value = S.cotaOntem;
-    guardar(); desenharRio(); desenharAss(); if (manual) aviso("Nível lido na ANA: " + S.cotaHoje + " cm."); return true;
-  } catch (e) { if (manual) aviso("Não consegui ler a ANA agora. Fica valendo o último nível guardado."); return false; }
+    guardar(); desenharRio(); desenharAss(); await cima; if (manual) aviso("Nível lido na ANA: " + S.cotaHoje + " cm."); return true;
+  } catch (e) { await cima; if (manual) aviso("Não consegui ler a ANA agora. Fica valendo o último nível guardado."); return false; }
 }
 // ---------- Telas ----------
 function esc(s) { return String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
@@ -430,6 +478,7 @@ function desenharAss() {
   document.querySelectorAll(".chips[data-k]").forEach(g => g.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(S.a[g.dataset.k] === b.dataset.v))));
   const x = recomendar();
   $("assOut").innerHTML = `<p class="mut">Rio: ${NOME_MODO[x.modo]} · Peixe: <b>${x.humor}</b></p>
+    ${(() => { const av = avisoRepiquete(); return av ? `<h3>Aviso de repiquete</h3><p>${av.nivel === 2 ? "Alerta" : "Atenção"}: ${av.txt}</p>` : ""; })()}
     <h3>Hora do dia</h3><p>${x.janela}</p>
     <h3>Onde arremessar</h3><p>${x.onde}</p>
     <h3>Isca</h3><p>${x.isca}</p>
@@ -481,7 +530,7 @@ function mostrar(tela) {
   S.tela = tela;
   for (const t of ["rio", "assistente", "diario", "mala"]) $("tela-" + t).hidden = t !== tela;
   document.querySelectorAll("nav button").forEach(b => b.dataset.tela === tela ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
-  desenharRio(); desenharBaro(); desenharAss(); desenharDiario(); desenharMala(); guardar();
+  desenharRio(); desenharCima(); desenharBaro(); desenharAss(); desenharDiario(); desenharMala(); guardar();
   if (tela === "rio" && (!S.baro || Date.now() - S.baro.t > 6 * 36e5)) baixarBaro(false);
   if (!S.rioAna || Date.now() - S.rioAna.t > 3 * 36e5) baixarRio(false);
   if (tela === "diario") buscarPressao();
