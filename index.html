@@ -70,7 +70,7 @@ nav button[aria-current=page]{color:var(--ac);font-weight:700;background:#0F2A39
 .out p+p{margin-top:6px}
 #ver img{flex:1;min-height:0;width:100%;object-fit:contain;border-radius:12px}
 </style>
-<header><h1>Tucuna</h1><span class="tag">v0.6</span></header>
+<header><h1>Tucuna</h1><span class="tag">v0.7</span></header>
 <main>
 
 <section id="tela-rio">
@@ -96,8 +96,10 @@ nav button[aria-current=page]{color:var(--ac);font-weight:700;background:#0F2A39
 </section>
 
 <section id="tela-assistente" hidden>
+  <div class="card out" id="assTopo" style="position:sticky;top:0;z-index:5"></div>
   <div class="card">
-    <h2>O que você está vendo?</h2>
+    <h2>Conte o que você está vendo</h2>
+    <p class="mut">Toque nas opções abaixo. A cada toque, a sugestão de isca e de onde arremessar muda na hora, aqui em cima e completa no fim da tela.</p>
     <div class="lbl">Céu</div><div class="chips" data-k="ceu"><button data-v="sol">Sol</button><button data-v="nublado">Nublado</button><button data-v="chuva">Chuva</button></div>
     <div class="lbl">Choveu ontem?</div><div class="chips" data-k="chuvaOntem"><button data-v="nao">Não</button><button data-v="sim">Sim</button></div>
     <div class="lbl">Vento</div><div class="chips" data-k="vento"><button data-v="calmo">Calmo</button><button data-v="brisa">Brisa</button><button data-v="forte">Forte, água encrespada</button></div>
@@ -106,7 +108,7 @@ nav button[aria-current=page]{color:var(--ac);font-weight:700;background:#0F2A39
     <div class="lbl">Profundidade</div><div class="chips" data-k="prof"><button data-v="raso">Raso, até 1 m</button><button data-v="medio">De 1 a 3 m</button><button data-v="fundo">Mais de 3 m</button></div>
     <div class="lbl">O que o peixe fez</div><div class="chips" data-k="resp"><button data-v="nada">Ainda nada</button><button data-v="rebojou">Rebojou e errou</button><button data-v="bateu">Bateu e não ferrou</button><button data-v="seguiu">Seguiu e não pegou</button><button data-v="sumido">Uma hora sem ação</button><button data-v="embarcou">Embarcou</button></div>
   </div>
-  <div class="card out" id="assOut"></div>
+  <div class="card out"><h2>Sugestão completa</h2><div id="assOut"></div></div>
   <button class="btn sec" id="levarDiario">Registrar este arremesso no diário</button>
   <div class="card">
     <h2>Como trabalhar cada isca</h2>
@@ -498,6 +500,7 @@ function desenharRio() {
 function desenharAss() {
   document.querySelectorAll(".chips[data-k]").forEach(g => g.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(S.a[g.dataset.k] === b.dataset.v))));
   const x = recomendar();
+  $("assTopo").innerHTML = `<p class="mut" style="margin:0">Sugestão para agora · peixe ${esc(x.humor).toLowerCase()}</p><p style="margin:4px 0 0"><b>Isca:</b> ${x.isca}</p><p style="margin:4px 0 0"><b>Onde:</b> ${x.onde}</p>`;
   $("assOut").innerHTML = `<p class="mut">Rio: ${NOME_MODO[x.modo]} · Peixe: <b>${x.humor}</b></p>
     ${(() => { const av = avisoRepiquete(); return av ? `<h3>Aviso de repiquete</h3><p>${av.nivel === 2 ? "Alerta" : "Atenção"}: ${av.txt}</p>` : ""; })()}
     <h3>Hora do dia</h3><p>${x.janela}</p>
