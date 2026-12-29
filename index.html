@@ -70,7 +70,7 @@ nav button[aria-current=page]{color:var(--ac);font-weight:700;background:#0F2A39
 .out p+p{margin-top:6px}
 #ver img{flex:1;min-height:0;width:100%;object-fit:contain;border-radius:12px}
 </style>
-<header><h1>Tucuna</h1><span class="tag">v0.8</span></header>
+<header><h1>Tucuna</h1><span class="tag">v0.9</span></header>
 <main>
 
 <section id="tela-rio">
@@ -133,7 +133,7 @@ nav button[aria-current=page]{color:var(--ac);font-weight:700;background:#0F2A39
     <div id="soPeixe">
     <div class="row">
       <div class="f"><label for="dTam">Tamanho do peixe (cm)</label><input id="dTam" inputmode="numeric"></div>
-      <div class="f"><label for="dCausa">Causa da perda</label><select id="dCausa"><option value="">Não se aplica</option><option>Ferrada fraca</option><option>Folga na linha</option><option>Pauleira</option><option>Nó</option><option>Anzol abriu</option><option>Linha estourou</option><option>Não sei</option></select></div>
+      <div class="f"><label for="dCausa">Causa da perda</label><select id="dCausa"><option value="">Não se aplica</option><option>Ferrada fraca</option><option>Folga na linha</option><option>Saltou e soltou a isca</option><option>Pauleira</option><option>Nó</option><option>Anzol abriu</option><option>Linha estourou</option><option>Não sei</option></select></div>
     </div>
     <div class="row">
       <div class="f"><label for="dIsca">Isca</label><input id="dIsca" placeholder="ex.: hélice 14 cm"></div>
@@ -294,7 +294,7 @@ function recomendar() {
   const aguaTrab = a.agua === "turva" ? "Água turva: o peixe demora a achar a isca. Vá mais devagar." : a.agua === "clara" ? "Água clara: arremesso mais longo, o peixe vê o barco." : "";
   return { humor, isca, trab, cor, forca, onde, ventoTxt, janela, aguaTrab, modo: r.modo,
     troca: "Sem resposta em 15 arremessos: superfície → meia-água do mesmo tamanho → meia-água menor → shad ou jig no fundo → mudar de ponto.",
-    lembrete: "Freio perto do limite e ferrada forte. Nunca dê folga na linha e nunca ponha o dedo no carretel." };
+    lembrete: "Freio perto do limite e ferrada forte. Nunca dê folga na linha e nunca ponha o dedo no carretel. Se o peixe subir para saltar, acompanhe com a vara e recolha a sobra: a folga aparece antes do salto, e é nela que a isca voa. Não trave o carretel; deixe a fricção trabalhar." };
 }
 
 // ---------- Fichas de trabalho das iscas ----------
