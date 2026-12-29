@@ -70,7 +70,7 @@ nav button[aria-current=page]{color:var(--ac);font-weight:700;background:#0F2A39
 .out p+p{margin-top:6px}
 #ver img{flex:1;min-height:0;width:100%;object-fit:contain;border-radius:12px}
 </style>
-<header><h1>Tucuna</h1><span class="tag">v0.9</span></header>
+<header><h1>Tucuna</h1><span class="tag">v0.10</span></header>
 <main>
 
 <section id="tela-rio">
@@ -256,9 +256,9 @@ const ONDE = {
   praia: "Bata a ponta da praia e a borda do raseiro, onde o raso encontra a água mais funda.",
   boca: "Trabalhe a boca e as duas margens da entrada antes de avançar.",
   pedral: "Passe a isca ao lado da pedra, pelo caminho que uma presa faria. Em água corrente, posicione o barco para ter domínio da isca.",
-  galhada: "O peixe fica na sombra embaixo do tronco. Passe por cima e deixe a isca cair do outro lado.",
+  galhada: "O peixe fica na sombra embaixo do tronco. Passe por cima e deixe a isca cair do outro lado. Pense na altura: uma isca que de cima parece passar no lugar certo pode estar passando acima do peixe. Se não houver resposta, mude o barco de posição e tente pelo vão.",
   lago: "Arremessos longos. Peixe grande costuma estar perto de 1,5 m de profundidade.",
-  igapo: "Arremesse fundo dentro da vegetação alagada."
+  igapo: "Arremesse fundo dentro da vegetação alagada. Com o rio subindo, procure a passagem por onde o peixe miúdo entra no capim: o tucunaré costuma ficar do lado de fora, na entrada. Passe a isca pela borda."
 };
 function recomendar() {
   const a = S.a, r = rio(), hora = new Date().getHours();
@@ -269,7 +269,7 @@ function recomendar() {
   else if (a.resp === "bateu") { humor = "Bate e não ferra"; isca = "Spinner com anzol auxiliar, ou meia-água no mesmo ponto."; trab = "Mesmo ritmo. Se levantou na hélice, passe um shad no mesmo lugar."; forca = "média"; }
   else if (a.resp === "sumido") { humor = "Sumido"; isca = "Jig de 12 a 18 g, ou shad com anzol offset lastreado 7/0."; trab = "Pindoca: deixe tocar o fundo, dois ou três toques, deixe descer. Em tronco, passe o jig por cima e deixe cair atrás."; forca = "média"; }
   else if (a.resp === "seguiu" || r.modo === "repiquete" || a.ceu !== "sol" || a.chuvaOntem === "sim" || a.agua === "turva") {
-    humor = "Manhoso"; isca = "Meia-água menor (9 a 10 cm), stick menor ou shad lento."; trab = "Lento e provocante. Stick na chamadinha: um toque, espere a isca subir."; forca = "forte";
+    humor = "Manhoso"; isca = "Meia-água menor (9 a 10 cm), stick menor ou shad lento."; trab = "Lento e provocante. Stick na chamadinha: um toque, espere a isca subir." + (a.resp === "seguiu" ? " Antes de trocar de isca, repita o arremesso no mesmo lugar com dois toques curtos e uma pausa: muitas vezes é a pausa que decide." : ""); forca = "forte";
   } else if (a.resp === "embarcou") { humor = "Ativo"; isca = "A mesma isca que pegou."; trab = "Ancore e repita no mesmo ponto. Se foi peixe pequeno na hélice, repita o arremesso: costuma haver par."; forca = "média"; }
   else {
     humor = "Ativo";
@@ -294,7 +294,7 @@ function recomendar() {
   const aguaTrab = a.agua === "turva" ? "Água turva: o peixe demora a achar a isca. Vá mais devagar." : a.agua === "clara" ? "Água clara: arremesso mais longo, o peixe vê o barco." : "";
   return { humor, isca, trab, cor, forca, onde, ventoTxt, janela, aguaTrab, modo: r.modo,
     troca: "Sem resposta em 15 arremessos: superfície → meia-água do mesmo tamanho → meia-água menor → shad ou jig no fundo → mudar de ponto.",
-    lembrete: "Freio perto do limite e ferrada forte. Nunca dê folga na linha e nunca ponha o dedo no carretel. Se o peixe subir para saltar, acompanhe com a vara e recolha a sobra: a folga aparece antes do salto, e é nela que a isca voa. Não trave o carretel; deixe a fricção trabalhar." };
+    lembrete: "Freio perto do limite e ferrada forte. Em isca de superfície, não ferre no barulho da explosão: espere a vara carregar, porque muitas vezes o peixe só levantou água. Nunca dê folga na linha e nunca ponha o dedo no carretel. Linha frouxa não quer dizer peixe perdido: se ele nadar para o barco, recolha até sentir o peso de novo, sem tranco. Se o peixe subir para saltar, acompanhe com a vara e recolha a sobra: a folga aparece antes do salto, e é nela que a isca voa. Não trave o carretel; deixe a fricção trabalhar." };
 }
 
 // ---------- Fichas de trabalho das iscas ----------
