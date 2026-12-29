@@ -70,7 +70,7 @@ nav button[aria-current=page]{color:var(--ac);font-weight:700;background:#0F2A39
 .out p+p{margin-top:6px}
 #ver img{flex:1;min-height:0;width:100%;object-fit:contain;border-radius:12px}
 </style>
-<header><h1>Tucuna</h1><span class="tag">v0.10</span></header>
+<header><h1>Tucuna</h1><span class="tag">v0.11</span></header>
 <main>
 
 <section id="tela-rio">
@@ -253,7 +253,7 @@ const TXT_MODO = {
 };
 const ONDE = {
   rebojo: "Arremesse além do rebojo e traga a isca por cima dele.",
-  praia: "Bata a ponta da praia e a borda do raseiro, onde o raso encontra a água mais funda.",
+  praia: "Bata a ponta da praia e a borda do raseiro, onde o raso encontra a água mais funda. Se o ponto de ontem virou areia, ache a valeta por onde a água saiu: o primeiro lance é na boca dela.",
   boca: "Trabalhe a boca e as duas margens da entrada antes de avançar.",
   pedral: "Passe a isca ao lado da pedra, pelo caminho que uma presa faria. Em água corrente, posicione o barco para ter domínio da isca.",
   galhada: "O peixe fica na sombra embaixo do tronco. Passe por cima e deixe a isca cair do outro lado. Pense na altura: uma isca que de cima parece passar no lugar certo pode estar passando acima do peixe. Se não houver resposta, mude o barco de posição e tente pelo vão.",
@@ -275,7 +275,7 @@ function recomendar() {
     humor = "Ativo";
     if (a.prof === "raso" && (r.modo === "seca" || r.modo === "baixando")) { isca = "Isca silenciosa: stick sem rattlin ou shad com spinner."; trab = "Contínuo, sem barulho. Raso em água baixa espanta com isca ruidosa."; forca = "média"; }
     else if (a.prof === "fundo") { isca = "Meia-água de barbela longa (1,5 a 3 m) ou jig."; trab = "Rápido na meia-água; jig com toques na meia-água."; forca = "fraca"; }
-    else if (hora >= 9 && hora < 16 && a.estrutura !== "rebojo") { isca = "Meia-água ou shad junto à sombra. Hélice ou zara só se aparecer peixe caçando."; trab = "Arremesse rente à galhada, ao barranco e à sombra. Ritmo médio."; forca = "fraca"; }
+    else if (hora >= 9 && hora < 16 && a.estrutura !== "rebojo") { isca = "Meia-água ou shad junto à sombra. Hélice ou zara só se aparecer peixe caçando."; trab = "Arremesse rente à galhada, ao barranco e à sombra, cruzando a divisa entre o sol e a sombra. A sombra boa pode estar no raso, debaixo de um galho. Ritmo médio."; forca = "fraca"; }
     else { isca = "Hélice de 14 cm, zara (T20) ou stick."; trab = "Rápido e contínuo. Stick na esticada."; forca = "forte"; }
   }
   if (a.estrutura === "galhada" && /Jig/.test(isca)) trab += " Jig de pelo com anzol exposto só na borda da galhada; dentro dela, shad com offset.";
@@ -284,17 +284,17 @@ function recomendar() {
   else cor = "Osso, pérola, cromada ou holográfica. T20 em osso com cabeça vermelha na superfície.";
   let onde = ONDE[a.estrutura] || "", ventoTxt = "";
   if (a.vento === "forte") {
-    if (["lago", "praia", "boca", "pedral"].includes(a.estrutura)) onde += " Com vento forte em lago ou rio largo, comece pela margem onde o vento bate: ele empurra comida e peixe miúdo para lá, e o tucunaré vai atrás.";
+    if (["lago", "praia", "boca", "pedral"].includes(a.estrutura)) onde += " Com vento forte em lago ou rio largo, comece pela margem onde o vento bate: ele empurra comida e peixe miúdo para lá, e o tucunaré vai atrás. Se o vento virar, não troque de margem na hora: fique enquanto o peixe miúdo ainda estiver ali.";
     if (a.agua === "turva") ventoTxt = "Vento forte com água turva: o peixe caça mais pelo som. Dê preferência a isca de vibração e barulho, como spinner bait ou meia-água com rattlin.";
   }
   const janela = hora < 9 ? "Janela da manhã: pouca luz e peixe miúdo ativo. É a melhor hora para isca de superfície" + (humor === "Manhoso" ? ", mas com o peixe manhoso use superfície menor e mais lenta (stick) ou meia-água." : ".")
     : hora >= 16 ? "Janela da tarde: o peixe miúdo encosta no raso e o tucunaré vai atrás. Superfície e raseiro" + (humor === "Manhoso" ? ", com isca menor e mais lenta enquanto o peixe estiver manhoso." : ".")
     : a.ceu === "sol" ? "Sol alto: o peixe procura sombra e água um pouco mais funda. Galhada e tronco, com shad ou jig."
     : "Meio do dia com céu fechado: pode render como a manhã, não precisa parar para o almoço.";
-  const aguaTrab = a.agua === "turva" ? "Água turva: o peixe demora a achar a isca. Vá mais devagar." : a.agua === "clara" ? "Água clara: arremesso mais longo, o peixe vê o barco." : "";
+  const aguaTrab = a.agua === "turva" ? "Água turva: o peixe demora a achar a isca. Vá mais devagar. Se houver encontro de água barrenta com água limpa, lance ao longo da divisa: o peixe miúdo acompanha essa linha." : a.agua === "clara" ? "Água clara: arremesso mais longo, o peixe vê o barco." : "";
   return { humor, isca, trab, cor, forca, onde, ventoTxt, janela, aguaTrab, modo: r.modo,
     troca: "Sem resposta em 15 arremessos: superfície → meia-água do mesmo tamanho → meia-água menor → shad ou jig no fundo → mudar de ponto.",
-    lembrete: "Freio perto do limite e ferrada forte. Em isca de superfície, não ferre no barulho da explosão: espere a vara carregar, porque muitas vezes o peixe só levantou água. Nunca dê folga na linha e nunca ponha o dedo no carretel. Linha frouxa não quer dizer peixe perdido: se ele nadar para o barco, recolha até sentir o peso de novo, sem tranco. Se o peixe subir para saltar, acompanhe com a vara e recolha a sobra: a folga aparece antes do salto, e é nela que a isca voa. Não trave o carretel; deixe a fricção trabalhar." };
+    lembrete: "Freio perto do limite e ferrada forte. Em isca de superfície, não ferre no barulho da explosão: espere a vara carregar, porque muitas vezes o peixe só levantou água. Nunca dê folga na linha e nunca ponha o dedo no carretel. Linha frouxa não quer dizer peixe perdido: se ele nadar para o barco, recolha até sentir o peso de novo, sem tranco. Na beira do barco não tenha pressa: é onde mais se perde peixe. Use o puçá ou o alicate de contenção. Se o peixe subir para saltar, acompanhe com a vara e recolha a sobra: a folga aparece antes do salto, e é nela que a isca voa. Não trave o carretel; deixe a fricção trabalhar." };
 }
 
 // ---------- Fichas de trabalho das iscas ----------
@@ -352,7 +352,10 @@ const MALA = [
     ["carret", "2 carretilhas e 1 de reserva"],
     ["multi", "Multifilamento de 50 lb ou mais em todas"],
     ["lider", "Fluorcarbono de 50 a 60 lb para líder, cerca de 1,2 m por montagem, e carretel reserva"],
-    ["dedo", "Dedo guia para o nó de emenda"]]],
+    ["dedo", "Dedo guia para o nó de emenda"],
+    ["linhanova", "Linha conferida: trocar a que estiver velha ou ressecada de sol"],
+    ["ponta", "Ponta dos anzóis e garateias conferida (teste da unha: se escorrega, está cego)"],
+    ["friccao", "Fricção regulada antes de arremessar, nunca travada"]]],
   ["Iscas: 3 ou 4 de cada tipo de nado", [
     ["helice", "Hélice de 14 cm"],
     ["zara", "Zara (T20)"],
@@ -504,10 +507,10 @@ function desenharAss() {
   $("assTopo").innerHTML = `<p class="mut" style="margin:0">Sugestão para agora · peixe ${esc(x.humor).toLowerCase()}</p><p style="margin:4px 0 0"><b>Isca:</b> ${x.isca}</p><p style="margin:4px 0 0"><b>Onde:</b> ${x.onde}</p>`;
   $("assOut").innerHTML = `<p class="mut">Rio: ${NOME_MODO[x.modo]} · Peixe: <b>${x.humor}</b></p>
     ${(() => { const av = avisoRepiquete(); return av ? `<h3>Aviso de repiquete</h3><p>${av.nivel === 2 ? "Alerta" : "Atenção"}: ${av.txt}</p>` : ""; })()}
-    <h3>Hora do dia</h3><p>${x.janela}</p>
+    <h3>Hora do dia</h3><p>${x.janela} O relógio é só o ponto de partida: onde o peixe miúdo estiver, o tucunaré está perto.</p>
     <h3>Onde arremessar</h3><p>${x.onde}</p>
     <h3>Isca</h3><p>${x.isca}</p>
-    <h3>Trabalho</h3><p>${x.trab} ${x.aguaTrab}</p>${x.ventoTxt ? `<p>${x.ventoTxt}</p><p class="forca">Regra de vento: uma fonte só, de represa. Evidência fraca.</p>` : ""}${fichasDe(x.isca + " " + x.trab).length ? `<div class="chips" style="margin:8px 0 0">${fichasDe(x.isca + " " + x.trab).map(botFicha).join("")}</div>` : ""}
+    <h3>Trabalho</h3><p>${x.trab} ${x.aguaTrab}</p>${x.ventoTxt ? `<p>${x.ventoTxt}</p><p class="forca">Regra de vento: duas fontes, nenhuma da Amazônia. Evidência fraca.</p>` : ""}${fichasDe(x.isca + " " + x.trab).length ? `<div class="chips" style="margin:8px 0 0">${fichasDe(x.isca + " " + x.trab).map(botFicha).join("")}</div>` : ""}
     <h3>Cor</h3><p>${x.cor}</p>
     <h3>Se não der</h3><p>${x.troca}</p>
     <h3>Na batida</h3><p>${x.lembrete}</p>
