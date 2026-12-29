@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Shad: como trabalhar (piloto)</title>
+<meta name="theme-color" content="#0C1B2E">
+<style>
+:root{--bg:#0C1B2E;--card:#11293A;--line:#1E4254;--ink:#F3F8FA;--mut:#9DB7C2;--ac:#4FE0D0;--warn:#FFC857}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:0 0 40px}
+header{display:flex;justify-content:space-between;align-items:center;padding:14px 16px}h1{font-size:20px;margin:0}
+.tag{background:var(--warn);color:#2A1F00;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;margin:0 12px 12px;padding:14px;max-width:520px}
+@media(min-width:560px){.card{margin-left:auto;margin-right:auto}}
+h2{font-size:18px;margin:0 0 4px}h3{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--ac);margin:14px 0 4px}
+p{margin:0 0 8px}.mut{color:var(--mut);font-size:14px}
+#palco{position:relative;border-radius:12px;overflow:hidden;border:1px solid var(--line);margin-top:10px}
+canvas{display:block;width:100%;height:auto}
+#passo{font-weight:700;font-size:17px;margin:12px 0 2px;min-height:25px}
+#leg{color:var(--mut);min-height:46px;margin:0}
+.dots{display:flex;gap:6px;margin:10px 0 0}.dots i{flex:1;height:5px;border-radius:3px;background:var(--line)}.dots i.on{background:var(--ac)}
+.row{display:flex;gap:8px;margin-top:12px}
+button{flex:1;background:transparent;color:var(--ac);border:1px solid var(--ac);border-radius:12px;padding:11px 10px;font:inherit;font-weight:600;min-height:44px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ac);color:#06202A}
+</style></head><body>
+<header><h1>Tucuna</h1><span class="tag">piloto da fase 2</span></header>
+<div class="card">
+  <h2>Shad: como trabalhar</h2>
+  <p class="mut">Vista de lado. Um peixe ferido nadando devagar, rente ao fundo. Aqui, shad com anzol offset lastreado.</p>
+  <div id="palco"><canvas id="c" width="780" height="860" role="img" aria-label="Animação: o shad desce, é recolhido devagar rente ao fundo com toques erráticos; o tucunaré vem atrás e pega; a ferrada tem de ser forte."></canvas></div>
+  <div class="dots" id="dots"><i></i><i></i><i></i><i></i><i></i></div>
+  <p id="passo"></p><p id="leg"></p>
+  <div class="row"><button id="pausa" aria-pressed="false">Pausar</button><button id="lento" aria-pressed="false">Devagar</button><button id="volta">Do início</button></div>
+</div>
+<div class="card">
+  <h3>Movimento</h3>
+  <p>Offset lastreado 7/0: recolhimento lento perto do fundo, com toques erráticos de ponta de vara.</p>
+  <p>Jig head de 13 a 17 g: pindoca, toca o fundo, toques para cima, desce.</p>
+  <p>Sem peso: na superfície, para peixe ativo.</p>
+  <h3>Erro mais comum</h3>
+  <p>Ferrada fraca. Com anzol offset a ponta fica escondida na isca e só crava com ferrada forte.</p>
+  <h3>Quando usar</h3>
+  <p>Peixe manhoso, repiquete, raso em água baixa. É a isca do segundo conjunto, para jogar quando o peixe rebojou na superfície e não pegou.</p>
+  <p class="mut">Ilustração didática, fora de escala. Piloto para avaliar o formato; ainda não faz parte do app instalado. <a href="./" style="color:#4FE0D0">Ver as outras iscas</a></p>
+</div>
+<script>
+const CFGS={};
+// ===== SHAD
+CFGS.shad={ nome:"Shad", X0:268, dur:11.2, troncoDx:20, forte:true,
+ intro:"Vista de lado. Um peixe ferido nadando devagar, rente ao fundo. Aqui, shad com anzol offset lastreado.",
+ aria:"Animação: o shad desce, é recolhido devagar rente ao fundo com toques erráticos; o tucunaré vem atrás e pega; a ferrada tem de ser forte.",
+ mov:["Offset lastreado 7/0: recolhimento lento perto do fundo, com toques erráticos de ponta de vara.","Jig head de 13 a 17 g: pindoca, toca o fundo, toques para cima, desce.","Sem peso: na superfície, para peixe ativo."],
+ erro:"Ferrada fraca. Com anzol offset a ponta fica escondida na isca e só crava com ferrada forte.",
+ quando:"Peixe manhoso, repiquete, raso em água baixa. É a isca do segundo conjunto, para jogar quando o peixe rebojou na superfície e não pegou.",
+ passos:[[0,"1. Arremesse e deixe descer","Com anzol offset lastreado, o shad desce devagar até perto do fundo."],
+  [3.2,"2. Recolhimento lento, rente ao fundo","Imita um peixe ferido nadando devagar. Não tenha pressa."],
+  [5.0,"3. Toques erráticos de ponta de vara","Pequenos saltos, sem ritmo certo. O peixe manhoso vem atrás, olhando."],
+  [7.2,"4. Pegou: espere sentir o peso","A linha firma e a vara começa a carregar."],
+  [8.0,"5. Ferrada forte, de verdade","Com anzol offset a ponta fica escondida na isca e só crava com ferrada forte. Ferrada fraca é o erro mais comum."]],
+ estado(t,e){ const TQ=[5.0,5.5,6.3,6.7],TB=7.2,TP=8.0,X0=268,YR=FUNDO-16;
+  const X=tt=>lerp(X0,X0-10,ss(VOO,3.2,tt))-11*Math.max(0,Math.min(tt,TB)-3.2)-andou(tt,TQ,0.15,6);
+  const pulo=tt=>{ let h=0; for(const tk of TQ){ const a=tt-tk; if(a>=0&&a<0.6) h=Math.max(h,10*Math.sin(Math.min(1,a/0.6)*Math.PI)); } return h; };
+  const Y=tt=> tt<3.2? lerp(AGUA-2,YR,ss(VOO,3.2,tt)) : YR-pulo(tt)+Math.sin(tt*3)*1.2; const k=toques(t,TQ,0.1,0.25);
+  if(!arremesso(e,t,X0)){ const tt=Math.min(t,TB); e.ix=X(tt); e.iy=Y(tt); e.folga= t<TB?3:lerp(8,0,ss(TB,TP,t)); e.iang= t<3.2? -0.35 : 0; }
+  vara(e,t,2.0,TP,k.p,-9,-10);
+  if(t>3.8&&t<TB){ const u=ss(3.8,5.6,t); e.px=lerp(CASA[0],X(t)+48,u); e.py=lerp(CASA[1],YR-4,u); if(t>6.9){ const v=ss(6.9,TB,t); e.px=lerp(X(t)+48,X(TB)+24,v); e.py=lerp(YR-4,Y(TB)+1,v); e.boca=v; } }
+  else if(t>=TB&&t<TP){ e.px=X(TB)+24+Math.sin((t-TB)*16)*1.5; e.py=Y(TB)+1; e.boca=1; }
+  pega(e,t,TP,X(TB)+24,Y(TB)+1);
+  if(t>=3.2&&t<5) e.rot.push(["devagar, rente ao fundo",e.ix-76,e.iy-22,VD]);
+  else if(t>=5&&t<TB){ if(k.d<0.25) e.rot.push(["TOQUE",e.tx+18,e.ty-22,AM]); if(t>5.8) e.rot.push(["vem atrás, olhando",e.px+6,e.py-34,VD]); }
+  else if(t>=TB&&t<TP) e.rot.push(["espere o peso",(e.tx+e.ix)/2+10,(e.ty+e.iy)/2-18,VD]); },
+ isca(g,t,e){ const w=Math.sin(t*15)*0.5; g.fillStyle="#9ED36A"; g.beginPath(); g.moveTo(-12,0); g.quadraticCurveTo(-4,-5,6,-2); g.lineTo(13,-1); g.lineTo(13,1); g.lineTo(6,2); g.quadraticCurveTo(-4,5,-12,0); g.fill();
+  g.save(); g.translate(13,0); g.rotate(w); g.beginPath(); g.ellipse(2.5,0,2.2,4.6,0,0,7); g.fill(); g.restore(); g.fillStyle="#3C6B2A"; g.beginPath(); g.ellipse(-3,-2,7,1.4,0,0,7); g.fill(); g.fillStyle="#111"; g.beginPath(); g.arc(-8.5,-0.6,1,0,7); g.fill(); } };
+const CFG=CFGS.shad;
+</script>
+<script>
+const cv=document.getElementById("c"),g=cv.getContext("2d"),W=390,H=430,S=2,AGUA=178,FUNDO=380;
+const ss=(a,b,x)=>{x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x)}, lerp=(a,b,t)=>a+(b-a)*t, VOO=1.55;
+const TD=CFG.troncoDx||0, CASA=[306+TD,318];
+// ---- ajudas para cada isca
+function arremesso(e,t,X0){ if(t<VOO){ const u=t/VOO; e.ix=lerp(96,X0,u); e.iy=lerp(150,AGUA-2,u)-Math.sin(u*Math.PI)*120; e.voo=true; e.folga=0; return true; } return false; }
+function vara(e,t,T0,TP,pux,dx,dy){     // ponta da vara: lançamento, toques e ferrada
+  if(t<0.5){ e.tx=lerp(60,96,ss(0,0.5,t)); e.ty=lerp(70,150,ss(0,0.5,t)); }
+  else if(t<T0){ e.tx=lerp(96,104,ss(VOO,T0,t)); e.ty=lerp(150,164,ss(VOO,T0,t)); }
+  else if(t<TP){ e.tx=104+dx*pux; e.ty=164+dy*pux; }
+  else { const u=ss(TP,TP+0.35,t); e.tx=lerp(104,62,u); e.ty=lerp(164,78,u); e.curva=u; } }
+function toques(t,lista,sobe,desce){     // 0..1 do toque em curso, e há quanto tempo foi o último
+  let p=0,d=99,n=-1; for(let k=0;k<lista.length;k++){ const a=t-lista[k]; if(a>=0){ n=k; d=a; p=a<sobe?Math.sin(a/sobe*Math.PI/2):1-ss(sobe,sobe+desce,a); } } return {p,d,n}; }
+function andou(t,lista,dur,dx){ let x=0; for(const tk of lista) x+=dx*ss(tk,tk+dur,t); return x; }
+function pega(e,t,TP,x0,y0){             // depois que o peixe pega: peixe, isca na boca e linha esticada
+  if(t<TP) return false; const u=ss(TP,TP+1.6,t); e.px=lerp(x0,222,u); e.py=lerp(y0,270,u)+Math.sin((t-TP)*9)*5; e.boca=1; e.pego=true; e.ix=e.px-24; e.iy=e.py-2; e.folga=0; e.splT=t-TP; e.sy=y0; e.sx=x0-16; return true; }
+// ---- desenho
+function peixe(x,y,dir,boca,esc){
+  g.save(); g.translate(x,y); g.scale(dir*esc,esc);
+  g.fillStyle="#E8782E"; g.beginPath(); g.moveTo(26,0); g.lineTo(46,-13); g.lineTo(42,0); g.lineTo(46,13); g.closePath(); g.fill();
+  g.fillStyle="#6E8A3A"; g.beginPath(); g.moveTo(-12,-13); g.lineTo(-2,-23); g.lineTo(14,-22); g.lineTo(20,-11); g.closePath(); g.fill();
+  g.fillStyle="#C9B43A"; g.beginPath(); g.ellipse(0,0,30,15,0,0,7); g.fill();
+  g.fillStyle="#E6D27A"; g.beginPath(); g.ellipse(0,5,27,9,0,0,7); g.fill();
+  g.fillStyle="#1D2A1C"; for(const bx of [-9,3,15]){ g.beginPath(); g.roundRect(bx,-12,5,21,2.5); g.fill(); }
+  g.fillStyle="#E8782E"; g.beginPath(); g.moveTo(-4,12); g.lineTo(2,22); g.lineTo(9,13); g.closePath(); g.fill();
+  g.fillStyle="#111"; g.beginPath(); g.arc(-19,-3,4.2,0,7); g.fill(); g.fillStyle="#F2B43C"; g.beginPath(); g.arc(-19,-3,2.6,0,7); g.fill(); g.fillStyle="#111"; g.beginPath(); g.arc(-19,-3,1.2,0,7); g.fill();
+  if(boca>0.05){ g.fillStyle="#3A0F0F"; g.beginPath(); g.moveTo(-30,0); g.lineTo(-22,-6*boca); g.lineTo(-22,7*boca); g.closePath(); g.fill(); }
+  g.fillStyle="#111"; g.beginPath(); g.arc(22,-2,2.6,0,7); g.fill(); g.strokeStyle="#F2B43C"; g.lineWidth=1; g.stroke();
+  g.restore(); }
+function espirro(x,y,a,forca,frente){ if(a<0||a>0.7)return; g.fillStyle=`rgba(210,240,255,${0.95*(1-a/0.7)})`;
+  for(let i=0;i<10;i++){ const an=(frente? -Math.PI*0.80 : -Math.PI/2)+(i-4.5)*(frente?0.11:0.24), v=forca*(0.7+((i*37)%10)/22); const dx=Math.cos(an)*v*a*60, dy=Math.sin(an)*v*a*60+190*a*a; g.beginPath(); g.arc(x+dx,y+dy,Math.max(0.4,2.3-(a*1.6)),0,7); g.fill(); } }
+function anel(x,a,dur){ if(a<0.03||a>dur)return; g.strokeStyle=`rgba(230,245,255,${0.55*(1-a/dur)})`; g.lineWidth=1.2; g.beginPath(); g.ellipse(x,AGUA+1,6+a*22,1.5+a*3,0,0,7); g.stroke(); }
+function bolhas(x,y,a){ if(a<0||a>1.6)return; g.strokeStyle=`rgba(210,240,255,${0.8*(1-a/1.6)})`; g.lineWidth=1; for(let i=0;i<6;i++){ const bx=x+((i*17)%19)-6, by=y-((i*7)%9)-a*9; if(by>AGUA+1){ g.beginPath(); g.arc(bx,by,1.4+((i*5)%3)*0.7,0,7); g.stroke(); } } }
+function poeira(x,y,a){ if(a<0||a>1.2)return; g.fillStyle=`rgba(190,170,130,${0.5*(1-a/1.2)})`; for(let i=0;i<7;i++){ g.beginPath(); g.arc(x+(i-3)*5*(0.6+a),y-2-((i*5)%7)*a*2.2,3+a*3,0,7); g.fill(); } }
+function som(x,y,a){ if(a<0||a>0.45)return; g.strokeStyle=`rgba(255,200,87,${1-a/0.45})`; g.lineWidth=1.3; for(let i=1;i<=3;i++){ g.beginPath(); g.arc(x,y,5+i*5+a*14,-0.7,0.7); g.stroke(); g.beginPath(); g.arc(x,y,5+i*5+a*14,Math.PI-0.7,Math.PI+0.7); g.stroke(); } }
+function rot(tx,x,y,cor){ g.font="700 12px system-ui,sans-serif"; g.textAlign="center"; const w=g.measureText(tx).width+14; x=Math.max(w/2+4,Math.min(W-w/2-4,x)); g.fillStyle="rgba(8,24,36,.84)"; g.beginPath(); g.roundRect(x-w/2,y-13,w,19,9); g.fill(); g.fillStyle=cor; g.fillText(tx,x,y+1); }
+const AM="#FFC857", VD="#9DE8DD", VM="#FF9A8A";
+function desenha(t){
+  const e={rot:[],fx:[],vira:1,boca:0,px:CASA[0],py:CASA[1],iang:0,iesc:1}; CFG.estado(t,e); g.setTransform(S,0,0,S,0,0);
+  let gr=g.createLinearGradient(0,0,0,AGUA); gr.addColorStop(0,"#F2A65A"); gr.addColorStop(.55,"#E98B6B"); gr.addColorStop(1,"#B9788A"); g.fillStyle=gr; g.fillRect(0,0,W,AGUA);
+  const sol=CFG.sol||[310,58]; g.fillStyle="#FFE2A0"; g.beginPath(); g.arc(sol[0],sol[1],22,0,7); g.fill();
+  g.fillStyle="#23423C"; g.beginPath(); g.moveTo(0,AGUA); g.lineTo(0,150); g.lineTo(60,138); g.lineTo(140,152); g.lineTo(230,140); g.lineTo(320,154); g.lineTo(390,142); g.lineTo(390,AGUA); g.closePath(); g.fill();
+  gr=g.createLinearGradient(0,AGUA,0,H); gr.addColorStop(0,"#1F6A70"); gr.addColorStop(1,"#0B2A3A"); g.fillStyle=gr; g.fillRect(0,AGUA,W,H-AGUA);
+  g.fillStyle="#0A2230"; g.beginPath(); g.moveTo(0,H); g.lineTo(0,392); g.quadraticCurveTo(120,378,220,386); g.quadraticCurveTo(320,394,390,382); g.lineTo(390,H); g.closePath(); g.fill();
+  g.strokeStyle="#5B4630"; g.lineCap="round"; g.lineWidth=12; g.beginPath(); g.moveTo(250+TD,392); g.lineTo(352+TD,292); g.stroke(); g.lineWidth=7; g.beginPath(); g.moveTo(300+TD,343); g.lineTo(348+TD,352); g.moveTo(322+TD,321); g.lineTo(290+TD,296); g.stroke();
+  for(const f of e.fx){ if(f.k==="anel") anel(f.x,f.a,f.d||1.5); else if(f.k==="rastro"&&f.a>0.1&&f.a<4){ g.fillStyle=`rgba(230,245,255,${0.5*(1-f.a/4)})`; for(let i=0;i<5;i++){ g.beginPath(); g.ellipse(f.x+i*6-((i*13)%7),AGUA+1+((i*5)%3),5-i*0.5,1.6,0,0,7); g.fill(); } } }
+  g.fillStyle="#EDE6D6"; g.beginPath(); g.moveTo(-10,150); g.lineTo(58,150); g.lineTo(44,AGUA+6); g.lineTo(-10,AGUA+6); g.closePath(); g.fill(); g.fillStyle="#2B4A66"; g.fillRect(-10,150,66,5);
+  g.strokeStyle="#2A2A2A"; g.lineWidth=3; g.beginPath(); g.moveTo(22,140); if(e.curva){ g.quadraticCurveTo(30,lerp(140,70,e.curva),e.tx,e.ty); } else g.lineTo(e.tx,e.ty); g.stroke();
+  g.fillStyle="#C9A227"; g.beginPath(); g.arc(22,140,4,0,7); g.fill();
+  g.strokeStyle= e.pego? "#FFFFFF":"rgba(255,255,255,.85)"; g.lineWidth=1.2; g.beginPath(); g.moveTo(e.tx,e.ty);
+  const mx=(e.tx+e.ix)/2, my=(e.ty+e.iy)/2+(e.voo?-6:(e.folga||0)); g.quadraticCurveTo(mx,my,e.ix,e.iy); g.stroke();
+  for(const f of e.fx){ if(f.k==="bol") bolhas(f.x,f.y||AGUA+16,f.a); else if(f.k==="po") poeira(f.x,f.y,f.a); }
+  peixe(e.px,e.py,e.vira,e.boca,1.15);
+  if(!e.pego){ g.save(); g.translate(e.ix,e.iy); g.rotate(e.voo?-0.3:e.iang); g.scale(1.45*e.iesc,1.45); CFG.isca(g,t,e); g.restore(); }
+  for(const f of e.fx){ if(f.k==="esp") espirro(f.x,f.y||AGUA-2,f.a,f.f||1.1,f.frente); else if(f.k==="som") som(f.x,f.y,f.a); }
+  if(t>VOO) espirro(CFG.X0,AGUA-2,t-VOO,0.9);
+  if(e.splT!=null&&e.sy<AGUA+30) espirro(e.sx,AGUA-2,e.splT,2.4);
+  g.strokeStyle="rgba(255,255,255,.35)"; g.lineWidth=1; g.beginPath(); g.moveTo(0,AGUA); g.lineTo(W,AGUA); g.stroke();
+  if(e.cima){ const c=e.cima,x0=258,y0=10,w=122,h=74; g.fillStyle="rgba(8,24,36,.86)"; g.beginPath(); g.roundRect(x0,y0,w,h,10); g.fill(); g.strokeStyle="#1E4254"; g.lineWidth=1; g.stroke();
+    g.fillStyle="#9DB7C2"; g.font="600 10px system-ui,sans-serif"; g.textAlign="left"; g.fillText("VISTA DE CIMA",x0+9,y0+15);
+    g.strokeStyle=c.reta?VM:"#4FE0D0"; g.lineWidth=1.6; g.beginPath(); c.pts.forEach((p,i)=>{ const X=x0+w-12-p[0]*(w-24), Y=y0+44+p[1]; i?g.lineTo(X,Y):g.moveTo(X,Y); }); g.stroke();
+    const u=c.pts[c.pts.length-1]; if(u){ g.fillStyle="#fff"; g.beginPath(); g.arc(x0+w-12-u[0]*(w-24),y0+44+u[1],3,0,7); g.fill(); }
+    if(c.txt){ g.fillStyle=c.reta?VM:VD; g.font="600 10px system-ui,sans-serif"; g.textAlign="center"; g.fillText(c.txt,x0+w/2,y0+h-7); } }
+  for(const r of e.rot) rot(r[0],r[1],r[2],r[3]);
+  if(e.pego) rot(CFG.forte?"FERRADA FORTE":"PESO NA VARA",112,60,AM);
+  let p=0; for(let i=0;i<CFG.passos.length;i++) if(t>=CFG.passos[i][0]) p=i;
+  if(p!==desenha.p){ desenha.p=p; document.getElementById("passo").textContent=CFG.passos[p][1]; document.getElementById("leg").textContent=CFG.passos[p][2]; [...document.getElementById("dots").children].forEach((d,i)=>d.classList.toggle("on",i<=p)); }
+}
+let T=0, ant=null, parado=false, vel=1; const DUR=CFG.dur;
+function quadro(ms){ if(ant!=null&&!parado) T=(T+(ms-ant)/1000*vel)%DUR; ant=ms; desenha(T); requestAnimationFrame(quadro); }
+window.__setT=t=>{ parado=true; T=t%DUR; desenha(T); }; window.__dur=DUR;
+document.getElementById("pausa").onclick=e=>{ parado=!parado; e.target.textContent=parado?"Continuar":"Pausar"; e.target.setAttribute("aria-pressed",parado); };
+document.getElementById("lento").onclick=e=>{ vel=vel===1?0.4:1; e.target.setAttribute("aria-pressed",vel!==1); };
+document.getElementById("volta").onclick=()=>{ T=0; };
+if(matchMedia("(prefers-reduced-motion: reduce)").matches){ parado=true; T=CFG.passos[1][0]+0.1; const b=document.getElementById("pausa"); b.textContent="Continuar"; b.setAttribute("aria-pressed",true); }
+requestAnimationFrame(quadro);
+</script></body></html>
