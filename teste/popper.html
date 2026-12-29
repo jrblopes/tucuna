@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Popper: como trabalhar (piloto)</title>
+<meta name="theme-color" content="#0C1B2E">
+<style>
+:root{--bg:#0C1B2E;--card:#11293A;--line:#1E4254;--ink:#F3F8FA;--mut:#9DB7C2;--ac:#4FE0D0;--warn:#FFC857}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:0 0 40px}
+header{display:flex;justify-content:space-between;align-items:center;padding:14px 16px}h1{font-size:20px;margin:0}
+.tag{background:var(--warn);color:#2A1F00;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;margin:0 12px 12px;padding:14px;max-width:520px}
+@media(min-width:560px){.card{margin-left:auto;margin-right:auto}}
+h2{font-size:18px;margin:0 0 4px}h3{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--ac);margin:14px 0 4px}
+p{margin:0 0 8px}.mut{color:var(--mut);font-size:14px}
+#palco{position:relative;border-radius:12px;overflow:hidden;border:1px solid var(--line);margin-top:10px}
+canvas{display:block;width:100%;height:auto}
+#passo{font-weight:700;font-size:17px;margin:12px 0 2px;min-height:25px}
+#leg{color:var(--mut);min-height:46px;margin:0}
+.dots{display:flex;gap:6px;margin:10px 0 0}.dots i{flex:1;height:5px;border-radius:3px;background:var(--line)}.dots i.on{background:var(--ac)}
+.row{display:flex;gap:8px;margin-top:12px}
+button{flex:1;background:transparent;color:var(--ac);border:1px solid var(--ac);border-radius:12px;padding:11px 10px;font:inherit;font-weight:600;min-height:44px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ac);color:#06202A}
+</style></head><body>
+<header><h1>Tucuna</h1><span class="tag">piloto da fase 2</span></header>
+<div class="card">
+  <h2>Popper: como trabalhar</h2>
+  <p class="mut">Vista de lado. A isca imita um peixe se alimentando na superfície e provoca o lado territorial do tucunaré.</p>
+  <div id="palco"><canvas id="c" width="780" height="860" role="img" aria-label="Animação: o popper é trabalhado com toques leves, quase no lugar, perto do tronco; o tucunaré sai da estrutura e pega a isca."></canvas></div>
+  <div class="dots" id="dots"><i></i><i></i><i></i><i></i><i></i></div>
+  <p id="passo"></p><p id="leg"></p>
+  <div class="row"><button id="pausa" aria-pressed="false">Pausar</button><button id="lento" aria-pressed="false">Devagar</button><button id="volta">Do início</button></div>
+</div>
+<div class="card">
+  <h3>Movimento</h3>
+  <p>Toques leves de ponta de vara: a boca côncava joga água para a frente e solta bolhas.</p>
+  <p>Toque longo anda mais e faz mais bolha; toques curtos e frequentes trabalham quase no lugar.</p>
+  <h3>Erro mais comum</h3>
+  <p>Tirar a isca do ponto depressa. O popper rende provocando no lugar.</p>
+  <h3>Quando usar</h3>
+  <p>Peixe defendendo território, perto de estrutura, quando você quer manter a isca no ponto.</p>
+  <p class="mut">Ilustração didática, fora de escala. Piloto para avaliar o formato; ainda não faz parte do app instalado.</p>
+</div>
+<script>
+const cv=document.getElementById("c"),g=cv.getContext("2d"),W=390,H=430,S=2;
+const AGUA=178, DUR=12.6, X0=312, DX=8, T0=2.0, CIC=1.1, NP=7;
+const TP=T0+6*CIC+0.42;                        // instante em que o peixe pega
+const PASSOS=[
+ [0,   "1. Arremesse rente à estrutura","O popper é para peixe que defende território. Ponha a isca perto do tronco."],
+ [T0,  "2. Toque leve de ponta de vara","A boca côncava joga água para a frente e solta bolhas. É o estalo do popper."],
+ [T0+2*CIC,"3. Trabalhe quase no lugar","Toque curto, pausa, toque curto. A isca anda pouco e fica no ponto, provocando. Não tenha pressa de tirar dali."],
+ [T0+5*CIC,"4. Ele saiu para brigar","O peixe sobe irritado. Explodiu? Não ferre no barulho: espere a vara carregar."],
+ [TP+0.05,"5. Sentiu o peso: agora ferre forte","Ferrada firme e linha sempre esticada, sem folga."]];
+const ss=(a,b,x)=>{x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x)}, lerp=(a,b,t)=>a+(b-a)*t;
+const tPux=k=>T0+k*CIC;
+function iscaX(t){ let x=X0; for(let k=0;k<NP;k++){ x-=DX*ss(tPux(k),tPux(k)+0.16,t); } return x; }
+function estado(t){
+  const e={TP};
+  if(t<1.55){ const u=t/1.55; e.ix=lerp(96,X0,u); e.iy=lerp(150,AGUA-2,u)-Math.sin(u*Math.PI)*120; e.voo=true; }
+  else { e.ix=iscaX(t); e.iy=AGUA-2+ (t<TP? Math.sin(t*5)*0.8:0); }
+  let pux=0, desde=99; for(let k=0;k<NP;k++){ const a=t-tPux(k); if(a>=0&&a<CIC){ pux=a<0.16?Math.sin(a/0.16*Math.PI/2):1-ss(0.16,0.5,a); desde=a; } }
+  e.pux=pux; e.desde=desde;
+  if(t<0.5){ e.tx=lerp(60,96,ss(0,0.5,t)); e.ty=lerp(70,150,ss(0,0.5,t)); }
+  else if(t<T0){ e.tx=lerp(96,104,ss(1.55,T0,t)); e.ty=lerp(150,164,ss(1.55,T0,t)); }
+  else if(t<TP){ e.tx=104-11*pux; e.ty=164+5*pux; }
+  else { const u=ss(TP,TP+0.35,t); e.tx=lerp(104,62,u); e.ty=lerp(164,78,u); e.curva=u; }
+  e.folga = t<1.55?0 : t<T0?10 : t<TP? 12*(1-pux)+3 : 0;
+  const casa=[306,318]; let px=casa[0], py=casa[1], boca=0;
+  if(t>tPux(1)&&t<tPux(6)+0.1){ const u=ss(tPux(1),tPux(5)+0.4,t); px=lerp(casa[0],iscaX(t)+34,u); py=lerp(casa[1],236,u)+Math.sin(t*3)*2*u; }
+  else if(t>=tPux(6)+0.1&&t<TP){ const u=ss(tPux(6)+0.1,TP,t); px=lerp(iscaX(t)+34,iscaX(TP)+22,u); py=lerp(236,AGUA+14,u); boca=u; }
+  else if(t>=TP){ const u=ss(TP,TP+1.6,t); px=lerp(iscaX(TP)+22,222,u); py=lerp(AGUA+14,270,u)+Math.sin((t-TP)*9)*5; boca=1; e.pego=true; e.ix=px-24; e.iy=py-2; e.splT=t-TP; }
+  e.px=px; e.py=py; e.boca=boca; e.vira=1;
+  return e;
+}
+function peixe(x,y,dir,boca,esc){
+  g.save(); g.translate(x,y); g.scale(dir*esc,esc);
+  g.fillStyle="#E8782E"; g.beginPath(); g.moveTo(26,0); g.lineTo(46,-13); g.lineTo(42,0); g.lineTo(46,13); g.closePath(); g.fill();
+  g.fillStyle="#6E8A3A"; g.beginPath(); g.moveTo(-12,-13); g.lineTo(-2,-23); g.lineTo(14,-22); g.lineTo(20,-11); g.closePath(); g.fill();
+  g.fillStyle="#C9B43A"; g.beginPath(); g.ellipse(0,0,30,15,0,0,7); g.fill();
+  g.fillStyle="#E6D27A"; g.beginPath(); g.ellipse(0,5,27,9,0,0,7); g.fill();
+  g.fillStyle="#1D2A1C"; for(const bx of [-9,3,15]){ g.beginPath(); g.roundRect(bx,-12,5,21,2.5); g.fill(); }
+  g.fillStyle="#E8782E"; g.beginPath(); g.moveTo(-4,12); g.lineTo(2,22); g.lineTo(9,13); g.closePath(); g.fill();
+  g.fillStyle="#111"; g.beginPath(); g.arc(-19,-3,4.2,0,7); g.fill(); g.fillStyle="#F2B43C"; g.beginPath(); g.arc(-19,-3,2.6,0,7); g.fill(); g.fillStyle="#111"; g.beginPath(); g.arc(-19,-3,1.2,0,7); g.fill();
+  if(boca>0.05){ g.fillStyle="#3A0F0F"; g.beginPath(); g.moveTo(-30,0); g.lineTo(-22,-6*boca); g.lineTo(-22,7*boca); g.closePath(); g.fill(); }
+  g.fillStyle="#111"; g.beginPath(); g.arc(22,-2,2.6,0,7); g.fill(); g.strokeStyle="#F2B43C"; g.lineWidth=1; g.stroke();
+  g.restore();
+}
+function espirro(x,y,a,forca,frente){ if(a<0||a>0.7)return; g.fillStyle=`rgba(210,240,255,${0.95*(1-a/0.7)})`;
+  for(let i=0;i<10;i++){ const an=(frente? -Math.PI*0.80 : -Math.PI/2)+(i-4.5)*(frente?0.11:0.24), v=forca*(0.7+((i*37)%10)/22); const dx=Math.cos(an)*v*a*60, dy=Math.sin(an)*v*a*60+190*a*a; g.beginPath(); g.arc(x+dx,y+dy,2.3-(a*1.6),0,7); g.fill(); } }
+function bolhas(x,a){ if(a<0||a>1.6)return; g.strokeStyle=`rgba(210,240,255,${0.8*(1-a/1.6)})`; g.lineWidth=1;
+  for(let i=0;i<6;i++){ const bx=x+((i*17)%19)-6, by=AGUA+16-((i*7)%9)-a*9; if(by>AGUA+1){ g.beginPath(); g.arc(bx,by,1.4+((i*5)%3)*0.7,0,7); g.stroke(); } } }
+function desenha(t){
+  const e=estado(t); g.setTransform(S,0,0,S,0,0);
+  // céu e água
+  let gr=g.createLinearGradient(0,0,0,AGUA); gr.addColorStop(0,"#F2A65A"); gr.addColorStop(.55,"#E98B6B"); gr.addColorStop(1,"#B9788A"); g.fillStyle=gr; g.fillRect(0,0,W,AGUA);
+  g.fillStyle="#FFE2A0"; g.beginPath(); g.arc(310,58,22,0,7); g.fill();
+  g.fillStyle="#23423C"; g.beginPath(); g.moveTo(0,AGUA); g.lineTo(0,150); g.lineTo(60,138); g.lineTo(140,152); g.lineTo(230,140); g.lineTo(320,154); g.lineTo(390,142); g.lineTo(390,AGUA); g.closePath(); g.fill();
+  gr=g.createLinearGradient(0,AGUA,0,H); gr.addColorStop(0,"#1F6A70"); gr.addColorStop(1,"#0B2A3A"); g.fillStyle=gr; g.fillRect(0,AGUA,W,H-AGUA);
+  // fundo e tronco
+  g.fillStyle="#0A2230"; g.beginPath(); g.moveTo(0,H); g.lineTo(0,392); g.quadraticCurveTo(120,372,220,388); g.quadraticCurveTo(320,402,390,380); g.lineTo(390,H); g.closePath(); g.fill();
+  g.strokeStyle="#5B4630"; g.lineCap="round"; g.lineWidth=12; g.beginPath(); g.moveTo(250,392); g.lineTo(352,292); g.stroke(); g.lineWidth=7; g.beginPath(); g.moveTo(300,343); g.lineTo(348,352); g.moveTo(322,321); g.lineTo(290,296); g.stroke();
+  // rastro de espuma dos puxões
+  for(let k=0;k<NP;k++){ const a=t-tPux(k); if(a>0.05&&a<1.5){ const x=X0-DX*k-10; g.strokeStyle=`rgba(230,245,255,${0.55*(1-a/1.5)})`; g.lineWidth=1.2; g.beginPath(); g.ellipse(x,AGUA+1,6+a*22,1.5+a*3,0,0,7); g.stroke(); } bolhas(X0-DX*k-10,a-0.05); }
+  // barco e pescador (só o barco e a vara)
+  g.fillStyle="#EDE6D6"; g.beginPath(); g.moveTo(-10,150); g.lineTo(58,150); g.lineTo(44,AGUA+6); g.lineTo(-10,AGUA+6); g.closePath(); g.fill(); g.fillStyle="#2B4A66"; g.fillRect(-10,150,66,5);
+  // vara
+  g.strokeStyle="#2A2A2A"; g.lineWidth=3; g.beginPath(); g.moveTo(22,140);
+  if(e.curva){ g.quadraticCurveTo(30,lerp(140,70,e.curva),e.tx,e.ty); } else g.lineTo(e.tx,e.ty); g.stroke();
+  g.fillStyle="#C9A227"; g.beginPath(); g.arc(22,140,4,0,7); g.fill();
+  // linha
+  g.strokeStyle= e.pego? "#FFFFFF":"rgba(255,255,255,.85)"; g.lineWidth=1.2; g.beginPath(); g.moveTo(e.tx,e.ty);
+  const mx=(e.tx+e.ix)/2, my=(e.ty+e.iy)/2+ (e.voo? -6 : e.folga); g.quadraticCurveTo(mx,my,e.ix,e.iy); g.stroke();
+  // peixe
+  peixe(e.px,e.py,e.vira,e.boca,1.15);
+  // isca (cabeça à esquerda, hélice atrás)
+  if(!e.pego){ g.save(); g.translate(e.ix,e.iy); if(e.voo) g.rotate(-0.3); g.scale(1.45,1.45);
+    g.fillStyle="#F2C230"; g.beginPath(); g.moveTo(-9,-4.6); g.quadraticCurveTo(6,-5,13,0); g.quadraticCurveTo(6,5,-9,4.6); g.quadraticCurveTo(-5.5,0,-9,-4.6); g.fill();
+    g.fillStyle="#D83A2E"; g.beginPath(); g.moveTo(-9,-4.6); g.quadraticCurveTo(-5.5,0,-9,4.6); g.lineTo(-10.6,4.6); g.quadraticCurveTo(-7.4,0,-10.6,-4.6); g.closePath(); g.fill();
+    g.fillStyle="#111"; g.beginPath(); g.arc(-3.5,-1.4,1.1,0,7); g.fill(); g.restore(); }
+  // água espirrada a cada puxão
+  for(let k=0;k<NP;k++){ espirro(X0-DX*k-14,AGUA-2,t-tPux(k)-0.02,1.9,true); }
+  if(t>1.55) espirro(X0,AGUA-2,t-1.55,0.9);
+  if(e.splT!=null) espirro(iscaX(e.TP)+6,AGUA-2,e.splT,2.4);
+  // linha d'água por cima
+  g.strokeStyle="rgba(255,255,255,.35)"; g.lineWidth=1; g.beginPath(); g.moveTo(0,AGUA); g.lineTo(W,AGUA); g.stroke();
+  // rótulos dentro da cena
+  g.font="700 12px system-ui,sans-serif"; g.textAlign="center";
+  const rot=(tx,x,y,cor)=>{ const w=g.measureText(tx).width+14; g.fillStyle="rgba(8,24,36,.82)"; g.beginPath(); g.roundRect(x-w/2,y-13,w,19,9); g.fill(); g.fillStyle=cor; g.fillText(tx,x,y+1); };
+  if(t>T0&&t<e.TP){ if(e.desde<0.3) rot("TOQUE",e.tx+16,e.ty-22,"#FFC857"); else if(e.desde<1.0&&t>T0+2*CIC) rot("pausa",e.tx+16,e.ty-22,"#9DE8DD"); if(t>T0+2*CIC&&t<T0+5*CIC) rot("a isca quase não sai do lugar",e.ix-74,AGUA+44,"#9DE8DD"); }
+  if(e.pego){ rot("PESO NA VARA",112,60,"#FFC857"); }
+  if(t<1.9) rot("peixe no tronco",300,280,"#9DE8DD");
+  // passo e legenda
+  let p=0; for(let i=0;i<PASSOS.length;i++) if(t>=PASSOS[i][0]) p=i;
+  if(p!==desenha.p){ desenha.p=p; document.getElementById("passo").textContent=PASSOS[p][1]; document.getElementById("leg").textContent=PASSOS[p][2]; [...document.getElementById("dots").children].forEach((d,i)=>d.classList.toggle("on",i<=p)); }
+}
+let T=0, ant=null, parado=false, vel=1;
+const quieto=matchMedia("(prefers-reduced-motion: reduce)");
+function quadro(ms){ if(ant!=null&&!parado) T=(T+(ms-ant)/1000*vel)%DUR; ant=ms; desenha(T); requestAnimationFrame(quadro); }
+window.__setT=t=>{ parado=true; T=t%DUR; desenha(T); };
+document.getElementById("pausa").onclick=e=>{ parado=!parado; e.target.textContent=parado?"Continuar":"Pausar"; e.target.setAttribute("aria-pressed",parado); };
+document.getElementById("lento").onclick=e=>{ vel=vel===1?0.4:1; e.target.setAttribute("aria-pressed",vel!==1); };
+document.getElementById("volta").onclick=()=>{ T=0; };
+if(quieto.matches){ parado=true; T=T0+0.1; const b=document.getElementById("pausa"); b.textContent="Continuar"; b.setAttribute("aria-pressed",true); }
+requestAnimationFrame(quadro);
+</script></body></html>
